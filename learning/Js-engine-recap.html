@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>How JavaScript actually runs: a recap</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Source+Serif+4:ital,wght@0,400;0,600;1,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  --bg: #eef2f6;
+  --surface: #ffffff;
+  --ink: #15233b;
+  --muted: #53627a;
+  --line: #cfd8e3;
+  --cold: #1f6f8b;
+  --cold-bg: #dcecf2;
+  --hot: #a65f00;
+  --hot-bg: #fbe9c8;
+  --bad: #a3312b;
+  --code-bg: #e3e9f0;
+  --head: "Bricolage Grotesque", "Helvetica Neue", Arial, sans-serif;
+  --body: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1826;
+    --surface: #17233a;
+    --ink: #e6edf7;
+    --muted: #9fb0c8;
+    --line: #2b3b57;
+    --cold: #6cc3de;
+    --cold-bg: #153448;
+    --hot: #f2b552;
+    --hot-bg: #43300f;
+    --bad: #ff8e86;
+    --code-bg: #1d2c47;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1826;
+  --surface: #17233a;
+  --ink: #e6edf7;
+  --muted: #9fb0c8;
+  --line: #2b3b57;
+  --cold: #6cc3de;
+  --cold-bg: #153448;
+  --hot: #f2b552;
+  --hot-bg: #43300f;
+  --bad: #ff8e86;
+  --code-bg: #1d2c47;
+}
+html { height: 100%; scroll-padding-top: env(safe-area-inset-top, 0px); }
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 1.125rem;
+  line-height: 1.65;
+}
+main { max-width: 46rem; margin: 0 auto; padding: 3rem 1.25rem 5rem; }
+h1, h2, h3 { font-family: var(--head); line-height: 1.15; margin: 0; letter-spacing: -0.01em; }
+h1 { font-size: clamp(2.1rem, 6vw, 3.2rem); font-weight: 700; max-width: 18ch; }
+h2 { font-size: 1.65rem; font-weight: 700; margin-top: 3.5rem; margin-bottom: 0.75rem; }
+h3 { font-size: 1.15rem; font-weight: 500; }
+p { margin: 0.75rem 0; max-width: 62ch; }
+.lede { color: var(--muted); font-size: 1.2rem; margin-top: 1rem; }
+code, pre { font-family: var(--mono); font-size: 0.88rem; }
+code { background: var(--code-bg); padding: 0.1em 0.4em; border-radius: 4px; }
+pre { background: var(--code-bg); padding: 1rem 1.1rem; border-radius: 8px; overflow-x: auto; line-height: 1.55; margin: 1rem 0; }
+pre code { background: none; padding: 0; }
+
+/* pipeline rail */
+.rail { list-style: none; margin: 1.5rem 0 0; padding: 0; position: relative; }
+.rail::before { content: ""; position: absolute; left: 0.62rem; top: 0.6rem; bottom: 0.6rem; width: 2px; background: var(--line); }
+.rail li { position: relative; padding: 0 0 1.6rem 2.4rem; }
+.rail li:last-child { padding-bottom: 0; }
+.rail li::before {
+  content: ""; position: absolute; left: 0; top: 0.45rem; width: 1.3rem; height: 1.3rem;
+  border-radius: 50%; background: var(--bg); border: 2px solid var(--muted);
+}
+.rail li.by-you::before { border-color: var(--ink); background: var(--ink); }
+.rail li.by-engine::before { border-color: var(--cold); background: var(--cold-bg); }
+.rail li.by-runtime::before { border-color: var(--hot); background: var(--hot-bg); }
+.rail h3 { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: baseline; }
+.tag { font-family: var(--mono); font-size: 0.75rem; font-weight: 400; color: var(--muted); }
+.rail p { margin: 0.3rem 0 0; color: var(--muted); font-size: 1rem; }
+.key { display: flex; flex-wrap: wrap; gap: 1.25rem; font-size: 0.95rem; color: var(--muted); margin-top: 1.25rem; }
+.key span::before { content: ""; display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 50%; margin-right: 0.45rem; border: 2px solid; vertical-align: -1px; }
+.key .k-you::before { border-color: var(--ink); background: var(--ink); }
+.key .k-engine::before { border-color: var(--cold); background: var(--cold-bg); }
+.key .k-runtime::before { border-color: var(--hot); background: var(--hot-bg); }
+
+/* demo */
+.demo { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 1.25rem; margin-top: 1.25rem; }
+.demo-grid { display: grid; grid-template-columns: 1fr; gap: 1rem; }
+@media (min-width: 640px) { .demo-grid { grid-template-columns: 1fr 1fr; } }
+.lane { border: 2px solid var(--line); border-radius: 10px; padding: 0.9rem 1rem; transition: background 0.25s, border-color 0.25s, opacity 0.25s; opacity: 0.55; }
+.lane h3 { font-size: 1.05rem; margin-bottom: 0.3rem; }
+.lane p { font-size: 0.95rem; margin: 0; color: var(--muted); }
+.demo[data-mode="cold"] .lane-cold { opacity: 1; border-color: var(--cold); background: var(--cold-bg); }
+.demo[data-mode="hot"] .lane-hot { opacity: 1; border-color: var(--hot); background: var(--hot-bg); }
+.meter { margin: 1rem 0 0.25rem; font-size: 0.95rem; color: var(--muted); display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.bar { height: 10px; background: var(--code-bg); border-radius: 5px; overflow: hidden; }
+.bar > div { height: 100%; width: 0; background: var(--cold); transition: width 0.3s, background 0.3s; }
+.demo[data-mode="hot"] .bar > div { background: var(--hot); }
+.btns { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1rem; }
+button {
+  font: 500 0.95rem var(--mono); color: var(--ink); background: var(--surface);
+  border: 2px solid var(--ink); border-radius: 8px; padding: 0.55rem 0.9rem; cursor: pointer;
+}
+button:hover { background: var(--code-bg); }
+button:focus-visible { outline: 3px solid var(--cold); outline-offset: 2px; }
+button.ghost { border-color: var(--line); color: var(--muted); }
+.log { font-family: var(--mono); font-size: 0.85rem; background: var(--code-bg); border-radius: 8px; padding: 0.75rem 0.9rem; margin-top: 1rem; min-height: 4.2rem; color: var(--ink); line-height: 1.55; }
+.log .bad { color: var(--bad); }
+
+/* tables */
+.scroll { overflow-x: auto; margin: 1rem 0; }
+table { border-collapse: collapse; width: 100%; font-size: 0.98rem; min-width: 32rem; }
+th, td { text-align: left; padding: 0.65rem 0.8rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--head); font-weight: 500; }
+td:first-child { font-weight: 600; }
+
+/* callouts */
+.slip { border-left: 4px solid var(--bad); padding: 0.1rem 0 0.1rem 1rem; margin: 1.25rem 0; }
+.slip .wrong { color: var(--bad); margin: 0; }
+.slip .right { margin: 0.25rem 0 0; }
+.note { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 0.9rem 1.1rem; margin: 1.25rem 0; }
+.note p { margin: 0.3rem 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>How JavaScript actually runs</h1>
+  <p class="lede">A recap of what sits between your <code>.js</code> file and the CPU: Bun or Node, the engine, bytecode, the interpreter, and the JIT.</p>
+
+  <h2>The whole journey</h2>
+  <p>Your file passes through three kinds of owners. Bun and Node set the stage, the engine does the language work, and the CPU only ever sees machine code.</p>
+
+  <ol class="rail">
+    <li class="by-you">
+      <h3>Your JavaScript text <span class="tag">you write it</span></h3>
+      <p>Plain source code in a <code>.js</code> or <code>.ts</code> file.</p>
+    </li>
+    <li class="by-runtime">
+      <h3>Bun or Node loads it <span class="tag">runtime</span></h3>
+      <p>Reads the file, resolves <code>import</code> and <code>require</code>, then hands the final source to the engine. Bun and Node use the engine as a library.</p>
+    </li>
+    <li class="by-engine">
+      <h3>Parser <span class="tag">engine</span></h3>
+      <p>Checks syntax and builds a tree of the code’s structure, called the AST.</p>
+    </li>
+    <li class="by-engine">
+      <h3>Bytecode generator <span class="tag">engine</span></h3>
+      <p>Translates the AST into bytecode: simple instructions for the engine’s own imaginary machine, such as <code>Add</code> and <code>Return</code>. This happens once.</p>
+    </li>
+    <li class="by-engine">
+      <h3>Interpreter <span class="tag">engine</span></h3>
+      <p>Reads the bytecode and acts on it. The machine code doing the work was already compiled into the engine’s binary.</p>
+    </li>
+    <li class="by-engine">
+      <h3>JIT compiler, for hot code only <span class="tag">engine</span></h3>
+      <p>Turns bytecode of frequently used functions into brand-new machine code, so the CPU runs your logic directly.</p>
+    </li>
+  </ol>
+  <div class="key">
+    <span class="k-you">Your code</span>
+    <span class="k-runtime">Bun / Node</span>
+    <span class="k-engine">V8 / JavaScriptCore</span>
+  </div>
+
+  <h2>Try it: watch a function get hot</h2>
+  <p>The engine starts every function in the interpreter. Call <code>add</code> enough times with numbers and the JIT takes over. Then break its assumption.</p>
+  <pre><code>function add(a, b) {
+  return a + b;
+}</code></pre>
+
+  <div class="demo" id="demo" data-mode="cold">
+    <div class="demo-grid">
+      <div class="lane lane-cold">
+        <h3>Interpreter</h3>
+        <p>Reads bytecode and runs the engine’s pre-built machine code for each instruction. Slower per call, no warm-up.</p>
+      </div>
+      <div class="lane lane-hot">
+        <h3>JIT machine code</h3>
+        <p>New machine code made for <code>add</code>, specialized for numbers. The CPU runs it with no interpreter loop.</p>
+      </div>
+    </div>
+    <div class="meter"><span id="count-label">Calls so far: 0</span><span>Hot after 5 calls (a simplified threshold)</span></div>
+    <div class="bar" role="progressbar" aria-label="Progress toward hot" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0" id="bar-wrap"><div id="bar"></div></div>
+    <div class="btns">
+      <button type="button" id="call-num">Call add(2, 3)</button>
+      <button type="button" id="call-str">Call add("hi", "there")</button>
+      <button type="button" id="reset" class="ghost">Reset</button>
+    </div>
+    <div class="log" id="log" aria-live="polite">Nothing has run yet. Click “Call add(2, 3)”.</div>
+  </div>
+
+  <h2>Parser, compiler, interpreter</h2>
+  <p>These words name roles, not specific programs. One program can play several of them.</p>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>Role</th><th>What it does</th><th>Example in this story</th></tr></thead>
+      <tbody>
+        <tr><td>Parser</td><td>Reads text, checks it against the grammar, and builds a structure (AST). Does not run anything.</td><td>The engine’s parser</td></tr>
+        <tr><td>Compiler</td><td>Translates a program from one language to another, usually before running. It does not execute the result.</td><td>AST to bytecode, and later bytecode to machine code (JIT)</td></tr>
+        <tr><td>Interpreter</td><td>Executes a program directly, step by step, instead of producing a separate output program first.</td><td>Ignition (V8), LLInt (JavaScriptCore)</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>“Compiled language” versus “interpreted language” is a property of an implementation, not of the language. Java, Python, and JavaScript engines all mix both ideas.</p>
+
+  <h2>Bytecode versus machine code</h2>
+  <pre><code>Bytecode      made-up instructions for the engine's virtual machine
+              (the CPU cannot run these)
+Machine code  real x86 / ARM instructions (the CPU runs these)</code></pre>
+  <p>The interpreter is a C++ program compiled to machine code when the engine was built. It reads your bytecode as data and acts on it, like a person reading a recipe aloud to someone who cooks. The JIT is the only part that creates new machine code from your program while it runs.</p>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>Mode</th><th>Machine code comes from</th><th>Created</th></tr></thead>
+      <tbody>
+        <tr><td>Interpreter</td><td>Pre-built inside the engine binary</td><td>Before your program runs</td></tr>
+        <tr><td>JIT</td><td>Generated from your bytecode</td><td>While your program runs</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>V8 and JavaScriptCore side by side</h2>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>Piece</th><th>V8 (Node)</th><th>JavaScriptCore (Bun)</th></tr></thead>
+      <tbody>
+        <tr><td>Interpreter</td><td>Ignition</td><td>LLInt</td></tr>
+        <tr><td>JIT tiers, light to heavy</td><td>Sparkplug, Maglev, TurboFan</td><td>Baseline, DFG, FTL</td></tr>
+        <tr><td>Written in</td><td>C++</td><td>C++</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Both engines climb tiers: code that runs more often gets compiled more heavily. If a type assumption turns out wrong, the engine drops back to the interpreter. That step is called deoptimization.</p>
+
+  <h2>What Bun’s Rust rewrite changed</h2>
+  <div class="note">
+    <p><strong>Rewritten:</strong> Bun’s own code, from Zig to Rust. That is the runtime around the engine: the bundler, package manager, test runner, and Node API implementations like <code>fs</code> and <code>net</code>.</p>
+    <p><strong>Not rewritten:</strong> JavaScriptCore and the other embedded C/C++ libraries. Your JavaScript is untouched.</p>
+    <p><strong>Why:</strong> fewer memory bugs such as use-after-free, caught by Rust’s compiler. The Bun team also reports smaller binaries and roughly 2–5% faster performance in its own benchmarks.</p>
+  </div>
+
+  <h2>Slips to avoid</h2>
+  <div class="slip">
+    <p class="wrong">“Bytecode is system code.”</p>
+    <p class="right">Bytecode is for the engine’s virtual machine. Only machine code runs on the CPU.</p>
+  </div>
+  <div class="slip">
+    <p class="wrong">“The interpreter creates the bytecode.”</p>
+    <p class="right">A bytecode generator does. The interpreter only executes it. (V8’s Ignition happens to do both jobs.)</p>
+  </div>
+  <div class="slip">
+    <p class="wrong">“The JIT saves re-parsing the code every time.”</p>
+    <p class="right">Parsing and bytecode generation happen once. The JIT removes the interpreter’s per-instruction overhead by turning hot bytecode into machine code.</p>
+  </div>
+  <div class="slip">
+    <p class="wrong">“Engines transpile JS to system code up front.”</p>
+    <p class="right">They parse, interpret, and compile hot parts to machine code during execution. That is why it is called just-in-time.</p>
+  </div>
+</main>
+
+<script>
+(function () {
+  var THRESHOLD = 5;
+  var demo = document.getElementById("demo");
+  var bar = document.getElementById("bar");
+  var barWrap = document.getElementById("bar-wrap");
+  var label = document.getElementById("count-label");
+  var log = document.getElementById("log");
+  var calls = 0;
+  var hot = false;
+
+  function render(lines) {
+    demo.setAttribute("data-mode", hot ? "hot" : "cold");
+    var pct = Math.min(calls, THRESHOLD) / THRESHOLD * 100;
+    bar.style.width = pct + "%";
+    barWrap.setAttribute("aria-valuenow", String(Math.min(calls, THRESHOLD)));
+    label.textContent = "Calls so far: " + calls;
+    if (lines) {
+      log.textContent = "";
+      lines.forEach(function (l) {
+        var d = document.createElement("div");
+        if (l.bad) d.className = "bad";
+        d.textContent = l.text;
+        log.appendChild(d);
+      });
+    }
+  }
+
+  document.getElementById("call-num").addEventListener("click", function () {
+    calls += 1;
+    if (hot) {
+      render([{ text: "add(2, 3) ran as JIT machine code." }, { text: "No interpreter loop involved." }]);
+      return;
+    }
+    if (calls >= THRESHOLD) {
+      hot = true;
+      render([
+        { text: "add is hot. The JIT compiled its bytecode into machine code." },
+        { text: "It assumes a and b are always numbers." }
+      ]);
+    } else {
+      render([
+        { text: "add(2, 3) ran in the interpreter." },
+        { text: "The engine is counting. " + (THRESHOLD - calls) + " more call(s) until hot." }
+      ]);
+    }
+  });
+
+  document.getElementById("call-str").addEventListener("click", function () {
+    calls += 1;
+    if (hot) {
+      hot = false;
+      calls = 0;
+      render([
+        { text: "Strings broke the “always numbers” assumption.", bad: true },
+        { text: "Deoptimization: the machine code was discarded and add went back to the interpreter." }
+      ]);
+    } else {
+      render([
+        { text: "add(\"hi\", \"there\") ran in the interpreter." },
+        { text: "The engine also records that strings showed up, so it will specialize differently." }
+      ]);
+    }
+  });
+
+  document.getElementById("reset").addEventListener("click", function () {
+    calls = 0;
+    hot = false;
+    render([{ text: "Nothing has run yet. Click “Call add(2, 3)”." }]);
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
