@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>How Hex turns speech into text: revision notes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:light;
+  --bg:#F6F7F9; --surface:#FFFFFF; --ink:#16202E; --muted:#556070; --line:#D9DEE5;
+  --teal:#0F766E; --teal-t:#E3F3F0;
+  --purple:#5B4BB5; --purple-t:#ECE9FA;
+  --coral:#B84A2B; --coral-t:#FBEAE3;
+  --gray:#5F6672; --gray-t:#EDEFF2;
+  --code-bg:#EDF0F4;
+  --sans:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F141B; --surface:#171E27; --ink:#E8ECF1; --muted:#9AA5B3; --line:#2A3340;
+    --teal:#4FC3B5; --teal-t:#14302D;
+    --purple:#A99CF2; --purple-t:#231F3F;
+    --coral:#F29A7C; --coral-t:#3A211A;
+    --gray:#A7B0BC; --gray-t:#222A33;
+    --code-bg:#222B36;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F141B; --surface:#171E27; --ink:#E8ECF1; --muted:#9AA5B3; --line:#2A3340;
+  --teal:#4FC3B5; --teal-t:#14302D;
+  --purple:#A99CF2; --purple-t:#231F3F;
+  --coral:#F29A7C; --coral-t:#3A211A;
+  --gray:#A7B0BC; --gray-t:#222A33;
+  --code-bg:#222B36;
+}
+html{scroll-padding-top:calc(env(safe-area-inset-top,0px) + 16px);scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:17px;line-height:1.65}
+code{font-family:var(--mono);font-size:.88em;background:var(--code-bg);padding:.1em .38em;border-radius:4px}
+a{color:var(--teal)}
+:focus-visible{outline:3px solid var(--purple);outline-offset:2px;border-radius:4px}
+.wrap{max-width:1080px;margin:0 auto;padding:40px 24px 80px;display:grid;grid-template-columns:200px minmax(0,1fr);gap:56px}
+nav.toc{position:sticky;top:calc(env(safe-area-inset-top,0px) + 24px);align-self:start;font-size:15px}
+nav.toc p{margin:0 0 10px;color:var(--muted);font-weight:500}
+nav.toc ul{list-style:none;margin:0;padding:0;border-left:1px solid var(--line)}
+nav.toc a{display:block;padding:5px 0 5px 14px;color:var(--muted);text-decoration:none}
+nav.toc a:hover{color:var(--ink)}
+main{min-width:0;max-width:720px}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.12;margin:0 0 16px;font-weight:700;letter-spacing:-.02em}
+h2{font-size:26px;line-height:1.2;margin:64px 0 14px;font-weight:700;letter-spacing:-.01em}
+h3{font-size:18px;margin:28px 0 6px;font-weight:700}
+p{margin:0 0 14px}
+.lede{font-size:19px;color:var(--muted);max-width:60ch}
+.stack{margin:28px 0 8px;display:grid;gap:0}
+.layer{border-left:6px solid var(--c);background:var(--t);padding:14px 18px 14px 18px}
+.layer + .layer{border-top:1px solid var(--line)}
+.layer h3{margin:0 0 2px;color:var(--c);font-size:17px}
+.layer p{margin:0;font-size:15.5px}
+.layer .tag{color:var(--muted);font-size:14px}
+.teal{--c:var(--teal);--t:var(--teal-t)}
+.purple{--c:var(--purple);--t:var(--purple-t)}
+.coral{--c:var(--coral);--t:var(--coral-t)}
+.gray{--c:var(--gray);--t:var(--gray-t)}
+.flow{margin:14px 0 0;color:var(--muted);font-size:15.5px}
+dl{margin:0}
+dt{font-weight:700;margin-top:18px}
+dd{margin:2px 0 0;color:var(--ink)}
+.fix{border:1px solid var(--line);background:var(--surface);padding:16px 18px;margin:0 0 14px}
+.fix .wrong{color:var(--muted);margin:0 0 6px;text-decoration:line-through;text-decoration-thickness:1px}
+.fix .right{margin:0}
+.scroll{overflow-x:auto;margin:16px 0}
+table{border-collapse:collapse;width:100%;min-width:520px;background:var(--surface);font-size:15.5px}
+th,td{text-align:left;padding:10px 12px;border:1px solid var(--line);vertical-align:top}
+th{font-weight:700;background:var(--gray-t)}
+ul.plain{padding-left:20px;margin:0 0 14px}
+ul.plain li{margin:6px 0}
+.unsure{border:1px dashed var(--muted);padding:16px 18px;background:var(--surface)}
+details{border:1px solid var(--line);background:var(--surface);margin:0 0 10px}
+summary{cursor:pointer;padding:13px 16px;font-weight:500;list-style:none;display:flex;gap:10px;align-items:baseline}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"+";font-family:var(--mono);color:var(--teal);width:1ch;flex:none}
+details[open] summary::before{content:"\2212"}
+details > div{padding:0 16px 14px 42px;color:var(--ink)}
+details > div p{margin:0}
+.src{color:var(--muted);font-size:14.5px;margin-top:40px}
+@media (max-width:860px){
+  .wrap{grid-template-columns:1fr;gap:24px;padding:28px 18px 64px}
+  nav.toc{position:static}
+  nav.toc ul{display:flex;flex-wrap:wrap;gap:4px 16px;border-left:0}
+  nav.toc a{padding:2px 0}
+  h2{margin-top:48px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav class="toc" aria-label="Sections">
+    <p>On this page</p>
+    <ul>
+      <li><a href="#picture">The big picture</a></li>
+      <li><a href="#terms">Key terms</a></li>
+      <li><a href="#fixes">Corrected ideas</a></li>
+      <li><a href="#hex-adds">What Hex adds</a></li>
+      <li><a href="#fork">The engine fork</a></li>
+      <li><a href="#bare-metal">Bare metal and CI</a></li>
+      <li><a href="#unverified">Not verified</a></li>
+      <li><a href="#test">Self-test</a></li>
+    </ul>
+  </nav>
+
+  <main>
+    <header>
+      <h1>How Hex turns speech into text</h1>
+      <p class="lede">Hex is local-first voice dictation written mostly in Rust. It doesn’t invent a new speech engine. It assembles open models and an open inference library into one product. These notes cover what each part does and who built it.</p>
+    </header>
+
+    <section id="picture">
+      <h2>The big picture</h2>
+      <p>Read the stack from top to bottom. Your voice goes down through the layers, and the text comes back up.</p>
+      <div class="stack" role="list">
+        <div class="layer teal" role="listitem">
+          <h3>Hex app, in Rust</h3>
+          <p>Captures and resamples mic audio, handles hotkeys and pasting, keeps corrections (Modes), history and settings.</p>
+          <p class="tag">Hex’s own code</p>
+        </div>
+        <div class="layer teal" role="listitem">
+          <h3>transcribe-cpp crate</h3>
+          <p>A thin Rust bridge that lets Rust call the C++ engine.</p>
+          <p class="tag">Hex’s own code, pinned to a fork</p>
+        </div>
+        <div class="layer purple" role="listitem">
+          <h3>transcribe.cpp, in C++</h3>
+          <p>The inference engine. It loads the model, runs it and decodes the result. It uses ggml for the math. Hex’s fork adds vocabulary rescoring.</p>
+          <p class="tag">Existing open source, patched by Hex</p>
+        </div>
+        <div class="layer coral" role="listitem">
+          <h3>Model weights</h3>
+          <p>Parakeet (NVIDIA) or Whisper (OpenAI), downloaded during setup. The recognition accuracy comes from here.</p>
+          <p class="tag">Open models, not Hex’s work</p>
+        </div>
+        <div class="layer gray" role="listitem">
+          <h3>Your hardware</h3>
+          <p>CPU, and GPU through Vulkan on Windows and Linux.</p>
+          <p class="tag">The macOS GPU path is assumed, not confirmed</p>
+        </div>
+      </div>
+      <p class="flow">Flow: hold the shortcut, speak, audio is captured and resampled, the engine runs the model, corrections are applied, and the text is pasted into the app you’re using.</p>
+    </section>
+
+    <section id="terms">
+      <h2>Key terms</h2>
+      <dl>
+        <dt>Model weights</dt>
+        <dd>The learned numbers that make up a model, stored in a file. On their own they do nothing. Something has to load and run them.</dd>
+        <dt>Inference engine</dt>
+        <dd>The program that loads the weights, feeds in your audio, does the calculations and turns the output into words. Analogy: the model is a music file and the engine is the media player. In Hex, this is transcribe.cpp.</dd>
+        <dt>ggml</dt>
+        <dd>A small C/C++ tensor library, created by Georgi Gerganov, that does the underlying math on CPU and GPU. It sits underneath whisper.cpp, llama.cpp and transcribe.cpp. It is lightweight, needs no Python, and supports many backends.</dd>
+        <dt>GGUF</dt>
+        <dd>The newer file format for storing models used with ggml. It replaced the original GGML file format. transcribe.cpp loads models in this format, according to its own description.</dd>
+        <dt>Quantization</dt>
+        <dd>Shrinking a model by storing its weights at lower precision, such as 4-bit or 8-bit instead of 16 or 32. It saves memory and speeds things up, with a small accuracy cost. It is a separate step done ahead of time.</dd>
+        <dt>Vulkan shader</dt>
+        <dd>A small program that runs on the GPU. Different model operations need different shaders.</dd>
+        <dt>Vocabulary rescoring</dt>
+        <dd>While the model is deciding between candidate transcriptions, words from a custom list get a boost. This helps with names and jargon the model rarely saw in training.</dd>
+        <dt>Rust crate</dt>
+        <dd>A Rust package. The <code>transcribe-cpp</code> crate is the Rust package that wraps the C++ library.</dd>
+      </dl>
+    </section>
+
+    <section id="fixes">
+      <h2>Ideas that needed correcting</h2>
+      <p>Three early assumptions turned out to be slightly off. The corrected versions are the ones to remember.</p>
+      <div class="fix">
+        <p class="wrong">The Rust wrapper consumes the weights and provides the runtime.</p>
+        <p class="right">The wrapper only forwards calls. The C++ engine, transcribe.cpp, loads the weights and runs the model.</p>
+      </div>
+      <div class="fix">
+        <p class="wrong">To run on a Mac, ggml quantizes the model.</p>
+        <p class="right">Quantization is a separate, ahead-of-time step and isn’t required to run on a Mac. ggml does the math and can compute with quantized weights, but it doesn’t quantize anything at run time.</p>
+      </div>
+      <div class="fix">
+        <p class="wrong">The fork cuts the engine down to two models.</p>
+        <p class="right">The engine still supports 16+ model families. The patch only limits which Vulkan shaders get compiled into Hex’s build.</p>
+      </div>
+    </section>
+
+    <section id="hex-adds">
+      <h2>What Hex adds on top</h2>
+      <p>Hex is more than glue code. From the README and <code>Cargo.toml</code>:</p>
+      <ul class="plain">
+        <li>Audio pipeline: microphone capture with <code>cpal</code> and resampling with <code>rubato</code>.</li>
+        <li>A customized engine fork, described in the next section.</li>
+        <li>Streaming on Windows and Linux with a Vulkan driver: text arrives within about 100 ms of releasing the key, even after minutes of speech.</li>
+        <li>Model management: downloads, a menu to switch models, and a remembered language per model.</li>
+        <li>A corrections layer (Modes) for names and preferred spellings, with optional rewriting through OpenCode.</li>
+        <li>System integration on three operating systems: global shortcuts, pasting into any app, permissions.</li>
+        <li>A small embedded JavaScript engine (<code>rquickjs</code>) so advanced users can write custom transformations in a config file.</li>
+      </ul>
+      <p>Almost all of this plumbing is Rust. On macOS it calls Apple’s APIs directly through the <code>objc2</code> crates.</p>
+    </section>
+
+    <section id="fork">
+      <h2>The customized engine</h2>
+      <p>The <code>Cargo.toml</code> comment says Hex uses transcribe.cpp 0.4.1 plus one patch with two changes. The team plans to drop the fork once an official release includes both.</p>
+      <h3>1. Parakeet vocabulary rescoring</h3>
+      <p>Affects accuracy. Because it works inside the engine while the model is still choosing, the right word can win in the first place, which beats fixing the text afterward. It is specific to Parakeet and doesn’t apply to Whisper.</p>
+      <h3>2. Trimmed Vulkan shaders</h3>
+      <p>Affects build size and simplicity, not accuracy. The build compiles only the shaders Hex’s models need. It applies to the Vulkan path on Windows and Linux, not to a Mac.</p>
+    </section>
+
+    <section id="bare-metal">
+      <h2>Side topic: bare metal and CI</h2>
+      <p>CI (continuous integration) is the automated system that builds your code and runs tests on every change. “Bare metal” means running it directly on a physical machine, with no virtual machine or container layer.</p>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Setup</th><th>What it is</th><th>Good for</th></tr></thead>
+          <tbody>
+            <tr><td>Bare metal</td><td>Job runs on a physical server’s own OS, with all of its resources</td><td>Speed, steady benchmarks, direct hardware access, such as real Macs or GPUs</td></tr>
+            <tr><td>Virtual machine</td><td>One physical server split into several virtual computers</td><td>Easy scaling, clean slates</td></tr>
+            <tr><td>Container</td><td>Lightweight sandbox sharing the host’s OS, like Docker</td><td>Fast start, reproducible environments</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Tradeoffs of bare metal: you maintain the machines, scaling is slower, and jobs can leave leftovers behind unless you reset the machine between runs.</p>
+    </section>
+
+    <section id="unverified">
+      <h2>Not verified in this conversation</h2>
+      <div class="unsure">
+        <p>These notes come from the repository’s README and <code>Cargo.toml</code> only. The Rust source wasn’t read. These points are still open:</p>
+        <ul class="plain">
+          <li>Which model is the default on a Mac, and the full list of models Hex offers.</li>
+          <li>Whether the downloaded models are quantized.</li>
+          <li>Whether Hex does any noise reduction or voice activity detection.</li>
+          <li>The exact audio chunking and decoding settings.</li>
+          <li>The macOS GPU backend, which is likely Metal but wasn’t spelled out.</li>
+          <li>What the <code>macos/HexMicrophoneDriver</code>, <code>ios</code> and <code>sdk</code> folders contain.</li>
+        </ul>
+        <p>Where to look next: <code>docs/README.md</code>, the model picker code in <code>src/</code>, and the <code>hex/parakeet-vocabulary</code> branch of <code>anomalyco/transcribe.cpp</code>.</p>
+      </div>
+    </section>
+
+    <section id="test">
+      <h2>Self-test</h2>
+      <p>Answer in your head first, then open the card.</p>
+      <details><summary>Where does the recognition accuracy mainly come from?</summary><div><p>From the open models, Parakeet or Whisper. The engine and app make it fast, local and convenient, but they don’t change what the model knows.</p></div></details>
+      <details><summary>What is an inference engine?</summary><div><p>The program that loads model weights, runs the calculations on your hardware and decodes the output into text. In Hex it is transcribe.cpp.</p></div></details>
+      <details><summary>What does ggml do, and what doesn’t it do?</summary><div><p>It does the low-level tensor math on CPU or GPU, and it can compute with quantized weights. It doesn’t quantize models for you at run time.</p></div></details>
+      <details><summary>What is the transcribe-cpp crate for?</summary><div><p>It is only a thin bridge so Rust code can call the C++ engine.</p></div></details>
+      <details><summary>What is GGUF?</summary><div><p>The newer file format for models used with ggml, replacing the original GGML format.</p></div></details>
+      <details><summary>What are the two changes in Hex’s engine fork?</summary><div><p>Parakeet vocabulary rescoring, which helps with custom words, and building only the Vulkan shaders Hex’s models use.</p></div></details>
+      <details><summary>Does the fork reduce the engine to two models?</summary><div><p>No. The engine still supports 16+ model families. The patch only trims which GPU shaders are built.</p></div></details>
+      <details><summary>What does “run CI on bare metal” mean?</summary><div><p>Running the automated build and test jobs directly on physical servers, with no virtual machine or container in between.</p></div></details>
+    </section>
+
+    <p class="src">Sources: the anomalyco/hex README and Cargo.toml, plus the transcribe.cpp description you found online (16+ model families, over 60 variants, GGUF format). The explanations of ggml, quantization and bare metal are general background.</p>
+  </main>
+</div>
+</body>
+</html>
