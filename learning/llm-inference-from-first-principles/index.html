@@ -1,0 +1,1396 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="artifact-type" content="explanation" />
+    <meta
+      name="description"
+      content="An interactive revision guide to tokenizers, embedding lookup, transformer blocks, attention heads, feed-forward networks, and local ONNX inference."
+    />
+    <meta name="color-scheme" content="light dark" />
+    <title>LLM Inference, from First Principles</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --fg: light-dark(#203c35, #e0eade);
+        --muted: light-dark(#5b6d59, #b4c3ac);
+        --line: light-dark(#c1ceba, #52614e);
+        --box: light-dark(#eff3e8, #202b23);
+        --lane: light-dark(#e2ebd6, #29392a);
+        --accent: light-dark(#255c42, #c8e797);
+        --warn: light-dark(#92511e, #f1bd86);
+        --page: light-dark(#fbfcf6, #151d18);
+        --button: light-dark(#254f3d, #c6e49b);
+        --button-text: light-dark(#fffef7, #203822);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-behavior: smooth;
+      }
+      body {
+        font-family: system-ui, sans-serif;
+        line-height: 1.7;
+        max-width: 1080px;
+        margin: auto;
+        padding: 2rem;
+        background: var(--page);
+        color: var(--fg);
+      }
+      h1,
+      h2,
+      h3 {
+        line-height: 1.2;
+        text-wrap: balance;
+      }
+      h1 {
+        font-size: clamp(2.2rem, 6vw, 4rem);
+        letter-spacing: -0.05em;
+        max-width: 800px;
+        margin: 0.5rem 0 1rem;
+      }
+      h1 em {
+        font-family: Georgia, serif;
+        font-weight: normal;
+        color: var(--muted);
+      }
+      h2 {
+        font-size: 1.65rem;
+        margin-top: 2.8rem;
+        border-bottom: 1px solid var(--line);
+        padding-bottom: 0.6rem;
+      }
+      h3 {
+        margin-top: 1.8rem;
+      }
+      a {
+        color: var(--accent);
+        text-underline-offset: 0.2em;
+      }
+      p {
+        margin: 0.8rem 0;
+      }
+      code,
+      pre,
+      .mono {
+        font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      }
+      code {
+        overflow-wrap: anywhere;
+        font-size: 0.88em;
+      }
+      pre {
+        padding: 1rem;
+        background: var(--box);
+        overflow-x: auto;
+        border-radius: 7px;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+      }
+      button {
+        cursor: pointer;
+        color: var(--fg);
+      }
+      button:focus-visible,
+      a:focus-visible,
+      input:focus-visible,
+      select:focus-visible,
+      summary:focus-visible {
+        outline: 3px solid var(--warn);
+        outline-offset: 4px;
+      }
+      input,
+      select {
+        color: var(--fg);
+        background: var(--page);
+        border: 1px solid var(--line);
+        border-radius: 5px;
+        padding: 0.5rem;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        margin: 1rem 0;
+        font-size: 0.9rem;
+      }
+      th,
+      td {
+        padding: 0.7rem;
+        border: 1px solid var(--line);
+        text-align: left;
+        vertical-align: top;
+      }
+      th {
+        background: var(--box);
+      }
+      .table-scroll {
+        overflow-x: auto;
+      }
+      li {
+        margin: 0.4rem 0;
+      }
+      section,
+      h3 {
+        scroll-margin-top: 1.4rem;
+      }
+      #summary {
+        padding: 0.9rem 1.3rem;
+        border-left: 4px solid var(--accent);
+        background: var(--box);
+        border-radius: 0 8px 8px 0;
+        margin: 2rem 0;
+      }
+      #summary h2 {
+        margin-top: 0;
+        border: 0;
+        font-size: 1.1rem;
+      }
+      #summary p {
+        margin: 0.4rem 0;
+      }
+      .eyebrow {
+        font:
+          0.75rem ui-monospace,
+          monospace;
+        letter-spacing: 0.13em;
+        color: var(--muted);
+        text-transform: uppercase;
+      }
+      .lede {
+        color: var(--muted);
+        max-width: 720px;
+        font-size: 1.1rem;
+      }
+      .note {
+        border-left: 4px solid var(--accent);
+        padding: 0.7rem 1rem;
+        background: var(--box);
+        margin: 1.3rem 0;
+        border-radius: 0 7px 7px 0;
+      }
+      .warning {
+        border-left-color: var(--warn);
+      }
+      .tier {
+        font-weight: 650;
+        font-size: 0.72em;
+        padding: 0.1rem 0.35rem;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        margin-right: 0.4rem;
+        vertical-align: middle;
+        white-space: nowrap;
+        color: var(--muted);
+      }
+      .small,
+      figcaption,
+      .source {
+        font-size: 0.85rem;
+        color: var(--muted);
+      }
+      .source {
+        display: block;
+        margin-top: 0.5rem;
+      }
+      figure {
+        margin: 1.3rem 0;
+        padding: 0.8rem;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--page);
+        overflow-x: auto;
+      }
+      figure svg {
+        width: 100%;
+        min-width: 620px;
+        height: auto;
+        display: block;
+      }
+      figcaption {
+        margin-top: 0.6rem;
+      }
+      svg text {
+        font-family: system-ui, sans-serif;
+        font-size: 13px;
+        fill: var(--fg);
+      }
+      svg .t-small {
+        font-size: 11px;
+        fill: var(--muted);
+      }
+      svg .box {
+        fill: var(--box);
+        stroke: var(--line);
+        stroke-width: 1.5;
+      }
+      svg .lane {
+        fill: var(--lane);
+        stroke: var(--line);
+        stroke-dasharray: 4 3;
+      }
+      svg .edge {
+        stroke: var(--muted);
+        stroke-width: 1.5;
+        fill: none;
+        marker-end: url(#arrow);
+      }
+      svg .arrowhead {
+        fill: var(--muted);
+      }
+      #contents ol {
+        columns: 2;
+        column-gap: 2rem;
+        padding-left: 1.4rem;
+      }
+      #contents li {
+        break-inside: avoid;
+      }
+      .interactive {
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        background: var(--box);
+        padding: 1.2rem;
+        margin: 1.3rem 0;
+      }
+      .step-buttons,
+      .heads,
+      .mask-buttons {
+        display: flex;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+        margin: 0.9rem 0;
+      }
+      .step-buttons button,
+      .heads button,
+      .mask-buttons button {
+        border: 1px solid var(--line);
+        background: var(--page);
+        border-radius: 5px;
+        padding: 0.55rem 0.8rem;
+      }
+      button[aria-pressed='true'] {
+        background: var(--button);
+        color: var(--button-text);
+        border-color: var(--button);
+      }
+      .step-detail {
+        min-height: 5.2rem;
+      }
+      .row-strip {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 0.7rem;
+        margin: 1rem 0;
+      }
+      .row-card {
+        border: 1px solid var(--line);
+        border-radius: 5px;
+        padding: 0.8rem;
+        background: var(--page);
+        font-size: 0.85rem;
+      }
+      .row-card strong {
+        display: block;
+      }
+      .row-card small {
+        color: var(--muted);
+      }
+      .allowed {
+        background: var(--lane);
+        border: 2px solid var(--accent);
+      }
+      .future {
+        opacity: 0.6;
+      }
+      .calculator-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1.5rem;
+        align-items: start;
+      }
+      .calculator-grid > div {
+        min-width: 0;
+      }
+      .calculator-grid label {
+        display: block;
+        margin: 0.6rem 0 0.2rem;
+        font-size: 0.9rem;
+      }
+      .calculator-grid select {
+        width: 100%;
+      }
+      .payload {
+        font:
+          2.4rem Georgia,
+          serif;
+        margin: 0.7rem 0;
+      }
+      .bar {
+        height: 12px;
+        background: var(--lane);
+        border-radius: 4px;
+        overflow: hidden;
+        margin: 0.4rem 0 1rem;
+      }
+      .bar i {
+        display: block;
+        height: 100%;
+        background: var(--accent);
+        min-width: 2px;
+      }
+      .bar.actual i {
+        background: var(--warn);
+      }
+      details {
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        margin: 0.65rem 0;
+        padding: 0.8rem 1rem;
+      }
+      summary {
+        cursor: pointer;
+        font-weight: 600;
+      }
+      details p {
+        margin-bottom: 0.2rem;
+      }
+      #faq-search {
+        width: 100%;
+        margin: 0.5rem 0;
+      }
+      #unknown {
+        border-top: 3px solid var(--warn);
+        margin-top: 2rem;
+        padding-top: 0.1rem;
+      }
+      .check-answer {
+        padding: 0.8rem 1rem;
+        background: var(--lane);
+        border-radius: 5px;
+      }
+      .quiz-options {
+        display: flex;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+      }
+      .quiz-options button {
+        background: var(--page);
+        border: 1px solid var(--line);
+        padding: 0.6rem 0.8rem;
+        border-radius: 5px;
+      }
+      .footer {
+        margin-top: 2.5rem;
+        border-top: 1px solid var(--line);
+        padding-top: 1rem;
+        font-size: 0.8rem;
+        color: var(--muted);
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 650px) {
+        body {
+          padding: 1.2rem;
+          font-size: 0.95rem;
+        }
+        #contents ol {
+          columns: 1;
+        }
+        .calculator-grid {
+          grid-template-columns: 1fr;
+        }
+        .row-strip {
+          grid-template-columns: 1fr;
+        }
+        th,
+        td {
+          padding: 0.5rem;
+          min-width: 105px;
+        }
+        svg text {
+          font-size: 12px;
+        }
+        .step-detail {
+          min-height: 9rem;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+      }
+      @media print {
+        .interactive button,
+        #faq-search,
+        .footer a {
+          display: none;
+        }
+        details {
+          break-inside: avoid;
+        }
+        body {
+          max-width: none;
+          padding: 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <p class="eyebrow">Learning notebook / chapter 01</p>
+      <h1>LLM inference.<br /><em>From IDs to a next token.</em></h1>
+      <p class="lede">
+        A revision guide built from our local model lab and the questions we worked through, one
+        term at a time.
+      </p>
+      <p class="small"><strong>Session:</strong> 2026-12-21 · Read in order, or search the FAQ.</p>
+    </header>
+
+    <section id="summary">
+      <h2>Summary</h2>
+      <p>Token IDs are labels; embedding lookup retrieves learned number rows.</p>
+      <p>
+        Transformer blocks update those rows using fixed weights and input-dependent calculations.
+      </p>
+      <p>Output scoring chooses a vocabulary ID; generation repeats to produce text.</p>
+      <p>These are offline teaching diagrams, not live inference or captured attention maps.</p>
+    </section>
+
+    <nav id="contents" aria-label="Table of contents">
+      <h2>Contents</h2>
+      <ol>
+        <li><a href="#context">Context and evidence</a></li>
+        <li><a href="#concepts">The few words to remember</a></li>
+        <li><a href="#how-it-works">How It Works</a></li>
+        <li><a href="#cards">Read a configuration card</a></li>
+        <li><a href="#where">Where Things Live</a></li>
+        <li><a href="#gotchas">Gotchas and self-check</a></li>
+        <li><a href="#understanding">My understanding vs the code</a></li>
+        <li><a href="#faq">Our questions, answered</a></li>
+        <li><a href="#unknown">What we don't know</a></li>
+        <li><a href="#sources">Sources</a></li>
+      </ol>
+    </nav>
+
+    <main>
+      <section id="context">
+        <h2>Context</h2>
+        <p>
+          This session built a JavaScript lab called <strong>inference-learn</strong>. It runs the
+          official <strong>SmolLM2-135M-Instruct</strong> q8 ONNX export on a local CPU. No PR. The
+          model revision is <code>12fd25f77366fa6b3b4b768ec3050bf629380bac</code>.
+        </p>
+        <p>
+          Earlier session results: 10 focused checks and 2 browser scenarios passed. Real CPU
+          generation returned “The capital of France is Paris.” A fresh cached session also
+          generated with JavaScript network fetch disabled. This page does not repeat those tests.
+        </p>
+        <p>
+          References are project-relative. ONNX activations were not traced.
+        </p>
+      </section>
+
+      <section id="concepts">
+        <h2>Key Concepts</h2>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Word</th>
+                <th>Keep this picture</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Token ID</td>
+                <td>An integer label for a vocabulary entry, not a meaning or score.</td>
+              </tr>
+              <tr>
+                <td>Tokenizer</td>
+                <td>The rules that translate text pieces to IDs and back.</td>
+              </tr>
+              <tr>
+                <td>Parameter / weight</td>
+                <td>A learned scalar number, usually stored as part of a larger tensor.</td>
+              </tr>
+              <tr>
+                <td>Tensor</td>
+                <td>An array of numbers with a shape. A matrix has two dimensions.</td>
+              </tr>
+              <tr>
+                <td>Representation / vector</td>
+                <td>The current list of numbers describing one token position.</td>
+              </tr>
+              <tr>
+                <td>Transformer block</td>
+                <td>One repeated processing module, not a neuron or a separate language model.</td>
+              </tr>
+              <tr>
+                <td>Head</td>
+                <td>One parallel attention calculation, not an assigned human job.</td>
+              </tr>
+              <tr>
+                <td>Inference</td>
+                <td>Using the trained model to make predictions, without updating its weights.</td>
+              </tr>
+              <tr>
+                <td>Forward pass</td>
+                <td>Running the calculations through a block or model from input to output.</td>
+              </tr>
+              <tr>
+                <td>Context window</td>
+                <td>The supported sequence window, not the number of learned parameters.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="source">
+          Local definitions: <code>public/learn.js:23-109</code>;
+          <code>public/explorer.js:35-53</code>.
+        </p>
+      </section>
+
+      <section id="how-it-works">
+        <h2>How It Works</h2>
+        <h3 id="tokenizer">1. Text becomes vocabulary IDs</h3>
+        <p>
+          <span class="tier">Direct</span>The app first applies the model's real chat template. Then
+          it tokenizes that complete string, including role markers and the system instruction. A
+          token can be a word, fragment, punctuation, bytes, or a control marker.
+          <code>server/inference.js:126-145</code>
+        </p>
+        <p>
+          <span class="tier">Supported</span>The declared <strong>byte-level BPE</strong> tokenizer
+          and fixed local loading support our explanation: vocabulary preparation fits
+          adjacent-piece merges; normal use applies saved rules. IDs are labels, not “better
+          numbers.” Tokenizer training was not run here. <code>server/model-spec.js:18-25</code>;
+          <code>server/inference.js:99-101</code>
+        </p>
+        <pre aria-label="Illustrative BPE merges">
+Illustrative only, not this tokenizer's measured split:
+n + a → na
+na + m → nam
+nam + e → name
+
+The smaller entries remain available in the vocabulary.</pre
+        >
+        <p>
+          <span class="tier">Direct</span>Input and generated output use the model's compatible
+          vocabulary. A whole new word or sentence can be composed from existing pieces. Literal
+          text search may fail because raw BPE pieces can encode spaces and bytes.
+          <code>server/inference.js:132-143</code>; <code>server/inference.js:198-214</code>
+        </p>
+        <figure>
+          <svg viewBox="0 0 740 110" role="img" aria-labelledby="token-flow-title">
+            <title id="token-flow-title">
+              First build the mental model from text through tokenization to embedding lookup.
+            </title>
+            <defs>
+              <marker
+                id="arrow"
+                viewBox="0 0 10 10"
+                refX="9"
+                refY="5"
+                markerWidth="7"
+                markerHeight="7"
+                orient="auto"
+              >
+                <path d="M0,0 L10,5 L0,10 z" class="arrowhead" />
+              </marker>
+            </defs>
+            <rect class="box" x="10" y="25" width="195" height="55" rx="6" />
+            <text x="107" y="58" text-anchor="middle">Formatted text</text>
+            <rect class="box" x="270" y="25" width="195" height="55" rx="6" />
+            <text x="367" y="58" text-anchor="middle">Tokenizer → token IDs</text>
+            <rect class="box" x="530" y="25" width="195" height="55" rx="6" />
+            <text x="627" y="58" text-anchor="middle">Embedding lookup → rows</text>
+            <line class="edge" x1="207" y1="53" x2="263" y2="53" />
+            <line class="edge" x1="467" y1="53" x2="523" y2="53" />
+          </svg>
+          <figcaption>
+            Start with three components. Text splitting and number-row lookup are different
+            operations.
+          </figcaption>
+        </figure>
+
+        <h3 id="embedding">2. An ID selects an entire learned row</h3>
+        <p>
+          <span class="tier">Direct</span>Embedding lookup is an array-index operation, not a
+          similarity search or a call to a second embedding model. The table belongs to this model's
+          weights. The same token ID selects the same starting row. Later block calculations add
+          context. <code>public/explorer.js:44-46</code>; <code>server/model-spec.js:68-89</code>
+        </p>
+        <pre><code>// Conceptual JavaScript, not the native runtime implementation.
+const row = embeddingTable[tokenId]; // Fetch all 576 numbers.
+const tokenRows = inputIds.map(id => embeddingTable[id]);</code></pre>
+        <div class="row-strip" aria-label="Three schematic token rows, each 576 numbers">
+          <div class="row-card">
+            <strong>Input position 1</strong><small>[ 576 learned numbers ]</small>
+          </div>
+          <div class="row-card">
+            <strong>Input position 2</strong><small>[ 576 learned numbers ]</small>
+          </div>
+          <div class="row-card">
+            <strong>Input position 3</strong><small>[ 576 learned numbers ]</small>
+          </div>
+        </div>
+
+        <h3 id="sequence">3. The sequence travels through the model</h3>
+        <p>
+          <span class="tier">Supported</span>The sequence schematic and Llama config support this
+          picture: blocks share a structure, not weights. Prompt positions can be processed
+          together; blocks remain sequential. Actual kernel scheduling was not measured.
+          <code>public/explorer.js:35-39</code>; <code>server/model-spec.js:60-89</code>
+        </p>
+        <figure>
+          <svg viewBox="0 0 740 230" role="img" aria-labelledby="whole-flow-title">
+            <title id="whole-flow-title">
+              Extend the earlier flow through the blocks, scoring, and next-token choice.
+            </title>
+            <rect class="box" x="10" y="20" width="190" height="52" rx="6" />
+            <text x="105" y="52" text-anchor="middle">Text → token IDs</text>
+            <rect class="box" x="275" y="20" width="190" height="52" rx="6" />
+            <text x="370" y="52" text-anchor="middle">Embedding lookup → rows</text>
+            <rect class="box" x="540" y="20" width="190" height="52" rx="6" />
+            <text x="635" y="52" text-anchor="middle">30 sequential blocks</text>
+            <rect class="box" x="540" y="145" width="190" height="52" rx="6" />
+            <text x="635" y="177" text-anchor="middle">Final norm → vocabulary scores</text>
+            <rect class="box" x="275" y="145" width="190" height="52" rx="6" />
+            <text x="370" y="177" text-anchor="middle">Choose one next ID</text>
+            <rect class="box" x="10" y="145" width="190" height="52" rx="6" />
+            <text x="105" y="177" text-anchor="middle">Decode → append → repeat</text>
+            <line class="edge" x1="202" y1="46" x2="268" y2="46" />
+            <line class="edge" x1="467" y1="46" x2="533" y2="46" />
+            <line class="edge" x1="635" y1="74" x2="635" y2="138" />
+            <line class="edge" x1="538" y1="171" x2="472" y2="171" />
+            <line class="edge" x1="273" y1="171" x2="207" y2="171" />
+          </svg>
+          <figcaption>
+            Extend the same picture. Generation uses the last position's vocabulary scores and then
+            repeats.
+          </figcaption>
+        </figure>
+        <div class="interactive">
+          <p class="eyebrow">Click through the three-token example</p>
+          <div class="step-buttons" aria-label="Sequence stage">
+            <button data-stage="ids" aria-pressed="true">1 · IDs</button>
+            <button data-stage="embedding" aria-pressed="false">2 · Lookup</button>
+            <button data-stage="blocks" aria-pressed="false">3 · Blocks</button>
+            <button data-stage="output" aria-pressed="false">4 · Output</button>
+          </div>
+          <p id="stage-detail" class="step-detail" aria-live="polite"></p>
+        </div>
+
+        <h3 id="attention">4. Attention mixes allowed context</h3>
+        <p>
+          <span class="tier">Direct</span>In the teaching schematic,
+          <strong>self-attention</strong> uses the same sequence for queries, keys, and values.
+          Query/key comparisons set input-dependent amounts for mixing values. Those temporary
+          amounts are not fixed learned model weights. <code>public/explorer.js:41-43</code>
+        </p>
+        <p>
+          <span class="tier">Direct</span><strong>Causal</strong> means a position cannot read
+          future positions. This restriction still permits parallel prompt processing. A
+          <strong>head</strong> is a parallel attention calculation, not a neuron or a reliably
+          named “grammar” specialist. <code>public/explorer.js:19-20</code>;
+          <code>public/explorer.js:41-43</code>
+        </p>
+        <div class="interactive">
+          <p class="eyebrow">Causal visibility · schematic, not attention scores</p>
+          <div class="mask-buttons" aria-label="Choose a query position">
+            <button data-position="1" aria-pressed="false">Query position 1</button>
+            <button data-position="2" aria-pressed="false">Query position 2</button>
+            <button data-position="3" aria-pressed="true">Query position 3</button>
+          </div>
+          <div class="row-strip" id="causal-rows">
+            <div class="row-card" data-context-position="1">
+              <strong>Position 1</strong><small></small>
+            </div>
+            <div class="row-card" data-context-position="2">
+              <strong>Position 2</strong><small></small>
+            </div>
+            <div class="row-card" data-context-position="3">
+              <strong>Position 3</strong><small></small>
+            </div>
+          </div>
+          <p id="causal-detail" class="small" aria-live="polite"></p>
+        </div>
+        <p>
+          <span class="tier">Direct</span>For SmolLM2, nine query heads use three shared key/value
+          head groups. Each group serves three query heads. Here, each head has 64 dimensions. This
+          is grouped-query attention, or GQA. Sharing K/V reduces cache and projection costs
+          relative to the same layout with separate K/V for every query head.
+          <code>server/model-spec.js:75-77</code>; <code>public/learn.js:53-70</code>
+        </p>
+        <div class="interactive">
+          <p class="eyebrow">Choose a query head · layout only</p>
+          <div class="heads" id="heads" aria-label="Attention heads">
+            <button data-head="1" aria-pressed="true">1</button
+            ><button data-head="2" aria-pressed="false">2</button
+            ><button data-head="3" aria-pressed="false">3</button>
+            <button data-head="4" aria-pressed="false">4</button
+            ><button data-head="5" aria-pressed="false">5</button
+            ><button data-head="6" aria-pressed="false">6</button>
+            <button data-head="7" aria-pressed="false">7</button
+            ><button data-head="8" aria-pressed="false">8</button
+            ><button data-head="9" aria-pressed="false">9</button>
+          </div>
+          <p id="head-detail" aria-live="polite"></p>
+        </div>
+
+        <h3 id="feed-forward">5. Feed-forward processes features within each row</h3>
+        <p>
+          <span class="tier">Direct</span>After attention's residual addition, the block normalizes
+          again and applies a gated feed-forward network. Unlike attention, this calculation does
+          not mix different positions. The same learned function is applied independently to each
+          token row within that block. <code>public/explorer.js:38-39</code>;
+          <code>public/explorer.js:50-53</code>
+        </p>
+        <pre><code>// Conceptual shape, not the executor's actual implementation.
+const features = upProjection(row);       // 576 → 1,536
+const multipliers = silu(gateProjection(row));
+const gated = multiplyElementwise(features, multipliers);
+const update = downProjection(gated);     // 1,536 → 576</code></pre>
+        <p>
+          <span class="tier">Direct</span>The gate scales features; it is not a literal binary
+          switch or a set of probabilities. Residual addition adds an update to an existing
+          representation. RMSNorm rescales features. None of these operations trains new weights
+          during inference. <code>public/explorer.js:50-53</code>
+        </p>
+        <figure>
+          <svg viewBox="0 0 740 165" role="img" aria-labelledby="block-flow-title">
+            <title id="block-flow-title">
+              A simplified decoder block with attention, feed-forward processing, and residual
+              additions.
+            </title>
+            <rect class="box" x="10" y="65" width="160" height="55" rx="6" />
+            <text x="90" y="87" text-anchor="middle">Normalize + attention</text>
+            <text class="t-small" x="90" y="105" text-anchor="middle">mix positions</text>
+            <rect class="box" x="205" y="65" width="140" height="55" rx="6" />
+            <text x="275" y="96" text-anchor="middle">Add original rows</text>
+            <rect class="box" x="380" y="65" width="190" height="55" rx="6" />
+            <text x="475" y="87" text-anchor="middle">Normalize + gated MLP</text>
+            <text class="t-small" x="475" y="105" text-anchor="middle">process each position</text>
+            <rect class="box" x="605" y="65" width="125" height="55" rx="6" />
+            <text x="667" y="96" text-anchor="middle">Add previous rows</text>
+            <line class="edge" x1="172" y1="93" x2="198" y2="93" />
+            <line class="edge" x1="347" y1="93" x2="373" y2="93" />
+            <line class="edge" x1="572" y1="93" x2="598" y2="93" />
+            <path class="edge" d="M10 60 V25 H275 V58" />
+            <path class="edge" d="M355 60 V25 H667 V58" />
+            <text class="t-small" x="90" y="17">residual path</text>
+            <text class="t-small" x="440" y="17">residual path</text>
+          </svg>
+          <figcaption>
+            One whole block. The feed-forward stage is not the next numbered transformer block.
+          </figcaption>
+        </figure>
+
+        <h3 id="prediction">6. Rows become scores, then one ID</h3>
+        <p>
+          <span class="tier">Direct</span>After the last block, there is still one updated row per
+          input position. Final normalization and the output projection produce vocabulary scores.
+          Generation uses the last position's scores to choose the next ID. This is not a reverse
+          embedding lookup or a nearest-row search. <code>public/explorer.js:35-36</code>
+        </p>
+        <p>
+          <span class="tier">Direct</span>The lab uses greedy decoding with repetition penalty 1.1.
+          It appends generated IDs, reuses the model's KV cache, and stops at the end marker or
+          output-token limit. The final readable answer is decoded from returned IDs.
+          <code>server/inference.js:190-220</code>; <code>server/model-spec.js:88-89</code>
+        </p>
+
+        <h3 id="runtime">7. ONNX is the file format, not the executor</h3>
+        <p>
+          <span class="tier">Direct</span>ONNX means Open Neural Network Exchange. Our selected file
+          holds the exported computation graph and quantized tensors. ONNX Runtime executes it.
+          Transformers.js manages tokenization and generation around that execution. The CPU
+          provider performs this lab's operations; no GPU or Metal acceleration is claimed.
+          <code>server/model-spec.js:51-57</code>; <code>server/inference.js:39-52</code>;
+          <code>server/inference.js:99-106</code>
+        </p>
+        <figure>
+          <svg viewBox="0 0 740 135" role="img" aria-labelledby="runtime-title">
+            <title id="runtime-title">
+              The local execution stack from model library to CPU hardware.
+            </title>
+            <rect class="box" x="10" y="25" width="220" height="65" rx="6" />
+            <text x="120" y="52" text-anchor="middle">Transformers.js</text>
+            <text class="t-small" x="120" y="73" text-anchor="middle">
+              tokenizer + generation loop
+            </text>
+            <rect class="box" x="265" y="25" width="220" height="65" rx="6" />
+            <text x="375" y="52" text-anchor="middle">ONNX Runtime</text>
+            <text class="t-small" x="375" y="73" text-anchor="middle">loads the ONNX graph</text>
+            <rect class="box" x="520" y="25" width="210" height="65" rx="6" />
+            <text x="625" y="52" text-anchor="middle">CPU provider + hardware</text>
+            <text class="t-small" x="625" y="73" text-anchor="middle">
+              executes numerical operations
+            </text>
+            <line class="edge" x1="232" y1="58" x2="258" y2="58" />
+            <line class="edge" x1="487" y1="58" x2="513" y2="58" />
+          </svg>
+          <figcaption>
+            All execution stays in the local Node process. First-time model downloading is a
+            separate network operation.
+          </figcaption>
+        </figure>
+      </section>
+
+      <section id="cards">
+        <h2>Read a configuration card</h2>
+        <p>
+          These are different quantities, not interchangeable “model sizes.” Public model
+          specifications were read during this session on 2026-12-21. External limits can change.
+        </p>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Setting</th>
+                <th>Our SmolLM2</th>
+                <th>DeepSeek-V4-Flash</th>
+                <th>Claude Sonnet 5.5</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Learned parameters</td>
+                <td>134,515,008, architecture-derived</td>
+                <td>About 284B total; about 13B active per token, publisher-reported</td>
+                <td>Not disclosed in the public specs read</td>
+              </tr>
+              <tr>
+                <td>Context limit</td>
+                <td>8,192 positions; lab input cap is 512</td>
+                <td>1,048,576 positions, advertised as 1M</td>
+                <td>1M tokens in published API specifications</td>
+              </tr>
+              <tr>
+                <td>Block count</td>
+                <td>30</td>
+                <td>43</td>
+                <td>Not disclosed there</td>
+              </tr>
+              <tr>
+                <td>Hidden-size field</td>
+                <td>576</td>
+                <td>4,096; has a more complex residual-stream design</td>
+                <td>Not disclosed there</td>
+              </tr>
+              <tr>
+                <td>Attention-head field</td>
+                <td>9 query heads; 3 K/V heads</td>
+                <td>64 attention heads; hybrid attention is not the SmolLM2 layout</td>
+                <td>Not disclosed there</td>
+              </tr>
+              <tr>
+                <td>Vocabulary-size field</td>
+                <td>49,152</td>
+                <td>129,280</td>
+                <td>Not disclosed there</td>
+              </tr>
+              <tr>
+                <td>Selected storage precision</td>
+                <td>q8 mixed ONNX export</td>
+                <td>FP4 experts; mostly FP8 other weights</td>
+                <td>Not disclosed there</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="small">
+          SmolLM2: <code>server/model-spec.js:60-118</code>. External sources:
+          <a href="https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash/blob/main/config.json"
+            >DeepSeek config</a
+          >, <a href="https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash">DeepSeek model card</a>,
+          and
+          <a href="https://platform.claude.com/docs/en/models/sonnet-5-5/overview"
+            >Sonnet specifications</a
+          >.
+        </p>
+        <p>
+          <strong>MoE</strong> means Mixture of Experts. DeepSeek-V4-Flash selects six of 256 routed
+          experts per token in each MoE layer, plus one shared expert. “13B active” is not a claim
+          that the full checkpoint contains only 13B parameters.
+        </p>
+        <p>
+          A closed-weight company could still announce a parameter count. Closed weights and an
+          undisclosed count are different facts. A context-window limit does not reveal the count.
+          More parameters, heads, or context do not automatically mean better answers.
+        </p>
+
+        <div class="interactive">
+          <p class="eyebrow">Hypothetical memory calculator · does not change any model</p>
+          <div class="calculator-grid">
+            <div>
+              <label for="parameter-count">Learned scalar count</label>
+              <select id="parameter-count">
+                <option value="134515008">This model: 134,515,008</option>
+                <option value="3000000000">3B: 3,000,000,000</option>
+                <option value="7000000000">7B: 7,000,000,000</option>
+              </select>
+              <label for="weight-bits">Assumed bits per scalar</label>
+              <select id="weight-bits">
+                <option value="4">4 bits</option>
+                <option value="8" selected>8 bits</option>
+                <option value="16">16 bits</option>
+                <option value="32">32 bits</option>
+              </select>
+              <p class="small">
+                Ideal payload = parameter count × bits ÷ 8. Decimal MB and GB. This assumes one
+                uniform precision.
+              </p>
+            </div>
+            <div>
+              <p class="small">Ideal weight payload</p>
+              <p id="payload" class="payload" aria-live="polite"></p>
+              <div class="bar"><i id="payload-bar"></i></div>
+              <p class="small">Our actual ONNX file: 137.1 MB</p>
+              <div class="bar actual"><i id="actual-bar"></i></div>
+              <p class="small">Both bars use the same scale within this view.</p>
+            </div>
+          </div>
+          <p>
+            <strong>Not peak RAM.</strong> Actual files include metadata, quantization scales, and
+            mixed-precision tensors. Execution adds activations, KV cache, buffers, and runtime
+            overhead.
+          </p>
+        </div>
+        <p class="source">
+          Local file bytes and formula: <code>server/model-spec.js:51-55</code>;
+          <code>server/model-spec.js:92-118</code>. Counts are not measured from checkpoint tensor
+          metadata. Tied input/output embeddings are counted once. Quantization buffers are not
+          counted as learned model parameters.
+        </p>
+      </section>
+
+      <section id="where">
+        <h2>Where Things Live</h2>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Read this local file</th>
+                <th>What it connects</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>server/model-spec.js:1-90</code></td>
+                <td>Model pin, file roles, original config snapshot.</td>
+              </tr>
+              <tr>
+                <td><code>server/assets.js:18-74</code></td>
+                <td>Hash verification, downloads, and reuse of valid cached files.</td>
+              </tr>
+              <tr>
+                <td><code>server/inference.js:99-106</code></td>
+                <td>Local tokenizer and CPU model loading.</td>
+              </tr>
+              <tr>
+                <td><code>server/inference.js:126-220</code></td>
+                <td>Chat formatting, IDs, generation, and final decoding.</td>
+              </tr>
+              <tr>
+                <td><code>public/explorer.js:35-53</code></td>
+                <td>Architecture schematics, not extracted runtime activations.</td>
+              </tr>
+              <tr>
+                <td><code>public/learn.js:23-109</code></td>
+                <td>Vocabulary and config explanations.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          These are local <code>inference-learn</code> references. The page works without hosting
+          those source files.
+        </p>
+      </section>
+
+      <section id="gotchas">
+        <h2>Gotchas</h2>
+        <ul>
+          <li>
+            <strong>A name is a hint.</strong> “135M” is rounded size; “Instruct” indicates tuning;
+            “5.5” is a version, not a layer count.
+          </li>
+          <li>
+            <strong>Cached is not loaded.</strong> A new process loads cached weights into RAM
+            again.
+          </li>
+          <li>
+            <strong>Config dtype is not necessarily export dtype.</strong> The upstream
+            <code>bfloat16</code> config does not turn our selected q8 export into a bfloat16-only
+            run.
+          </li>
+        </ul>
+        <div class="interactive">
+          <h3 style="margin-top: 0">Quick self-check</h3>
+          <p>After processing a three-token prompt, how do we choose the next token?</p>
+          <div class="quiz-options">
+            <button data-answer="reverse">Reverse-lookup a 576-number row</button>
+            <button data-answer="scores">Use the last position's vocabulary scores</button>
+          </div>
+          <p id="quiz-answer" class="check-answer" role="status" hidden></p>
+        </div>
+      </section>
+
+      <section id="understanding">
+        <h2>My understanding vs the code</h2>
+        <p>
+          These are shortened versions of the user's own understanding during the session.
+          Corrections below replace the earlier uncertainty.
+        </p>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>What you said</th>
+                <th>Verdict</th>
+                <th>Correction or evidence</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Generated text must be built from entries in this vocabulary.</td>
+                <td>Right</td>
+                <td>
+                  Generated IDs are decoded by the same tokenizer. Whole words need not be
+                  individual entries. <code>server/inference.js:198-214</code>
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  The tokenizer learns common words and stores them instead of smaller letters.
+                </td>
+                <td>Partly right</td>
+                <td>
+                  BPE fits frequent adjacent-piece merges. It adds merged entries; the smaller
+                  entries remain. It is not necessarily a neural network.
+                  <a href="#tokenizer">Tokenizer explanation</a>.
+                </td>
+              </tr>
+              <tr>
+                <td>Each token ID corresponds to a row of 576 learned numbers.</td>
+                <td>Right for this model</td>
+                <td>
+                  The ID selects the entire learned embedding row.
+                  <code>public/explorer.js:44-46</code>
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  A row passes through 30 blocks, and we decode the last row directly to an ID.
+                </td>
+                <td>Partly right</td>
+                <td>
+                  The sequence passes through the blocks. Output projection produces vocabulary
+                  scores; decoding starts after choosing an ID.
+                  <code>public/explorer.js:35-36</code>
+                </td>
+              </tr>
+              <tr>
+                <td>The blocks have the same structure but different weights.</td>
+                <td>Right for this model</td>
+                <td>
+                  Do not generalize identical blocks to every future architecture.
+                  <code>public/explorer.js:37-39</code>
+                </td>
+              </tr>
+              <tr>
+                <td>The blocks are where inference happens.</td>
+                <td>Partly right</td>
+                <td>
+                  They perform much of the computation. Full inference also includes embedding
+                  lookup, output scoring, selection, and orchestration.
+                  <code>public/explorer.js:35-36</code>; <code>server/inference.js:190-214</code>
+                </td>
+              </tr>
+              <tr>
+                <td>We do not know Sonnet's parameter count because its weights are closed.</td>
+                <td>Partly right</td>
+                <td>
+                  Its read public specs do not disclose the count, and weights cannot be
+                  independently counted. A company could still publish a count without releasing
+                  weights.
+                  <a href="https://platform.claude.com/docs/en/models/sonnet-5-5/overview"
+                    >Source specs</a
+                  >.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="faq">
+        <h2>FAQ</h2>
+        <label for="faq-search">Find a question from our conversation</label>
+        <input id="faq-search" type="search" placeholder="Try: vocabulary, BPE, 576, head, ONNX" />
+        <p id="faq-count" class="small" role="status"></p>
+        <div id="faq-items">
+          <details>
+            <summary>Does every model have its own tokenizer?</summary>
+            <p>
+              Compatible, not necessarily unique. Related variants can share one.
+              <a href="#tokenizer">How IDs are used</a>.
+            </p>
+          </details>
+          <details>
+            <summary>Can output contain something outside tokenizer.json?</summary>
+            <p>
+              New words can use existing pieces, but generated IDs stay within the vocabulary.
+              <a href="#tokenizer">Building blocks</a>.
+            </p>
+          </details>
+          <details>
+            <summary>What is BPE? Does the tokenizer also learn?</summary>
+            <p>
+              It fits text-piece merge rules using frequencies, not a neural understanding of
+              meaning. <a href="#tokenizer">Toy merge example</a>.
+            </p>
+          </details>
+          <details>
+            <summary>Is one numbered tile a transformer?</summary>
+            <p>
+              It is one transformer block, not a neuron or the whole model.
+              <a href="#sequence">Whole-model flow</a>.
+            </p>
+          </details>
+          <details>
+            <summary>What are we looking for in embedding lookup?</summary>
+            <p>
+              The ID selects an entire learned row, not a matching number within it.
+              <a href="#embedding">Array-lookup example</a>.
+            </p>
+          </details>
+          <details>
+            <summary>With three input tokens, do rows go together or one by one?</summary>
+            <p>
+              Prompt positions can run together; blocks and generated continuation steps remain
+              sequential. <a href="#sequence">Step-through sequence</a>.
+            </p>
+          </details>
+          <details>
+            <summary>What comes out after block 30? Do we decode that row?</summary>
+            <p>
+              Updated rows need output scoring before an ID can be chosen.
+              <a href="#prediction">Rows are not IDs</a>.
+            </p>
+          </details>
+          <details>
+            <summary>What do causal, self-attention, and head mean?</summary>
+            <p>
+              No future positions; same-sequence information; one parallel attention calculation.
+              <a href="#attention">Try the controls</a>.
+            </p>
+          </details>
+          <details>
+            <summary>What are query, key, and value? Why nine heads but three KV heads?</summary>
+            <p>
+              Query/key matches control value mixing. Three query heads share each K/V pair.
+              <a href="#attention">Choose a head</a>.
+            </p>
+          </details>
+          <details>
+            <summary>Is this the inference of one block?</summary>
+            <p>
+              Call complete block execution a forward pass. Attention is only part of it.
+              <a href="#feed-forward">What follows attention</a>.
+            </p>
+          </details>
+          <details>
+            <summary>What does gated feed-forward mean?</summary>
+            <p>
+              Per-row feature processing, with input-dependent multipliers and a return to the
+              original width. <a href="#feed-forward">Conceptual JavaScript</a>.
+            </p>
+          </details>
+          <details>
+            <summary>Does a million-token context imply a known parameter count?</summary>
+            <p>No. These are separate quantities. <a href="#cards">Read the model cards</a>.</p>
+          </details>
+          <details>
+            <summary>What does ONNX do?</summary>
+            <p>
+              ONNX is the format; ONNX Runtime executes it.
+              <a href="#runtime">Local execution stack</a>.
+            </p>
+          </details>
+        </div>
+      </section>
+
+      <section id="unknown">
+        <h2>What we don't know</h2>
+        <p>
+          The local code, pinned config snapshot, and session results support the stated pipeline.
+          We did not extract attention maps, actual embedding values, hidden activations, or an ONNX
+          tensor-by-tensor parameter count. Diagram colors and row placeholders must not be read as
+          measured model internals.
+        </p>
+        <p>
+          The Sonnet public overview and linked system-card description were checked. They do not
+          give the parameter count or architecture dimensions used in our comparison. We did not
+          parse the full system-card PDF. DeepSeek figures are from its published card and config,
+          not an independent checkpoint count or a local run.
+        </p>
+        <p>
+          Peak RAM, long-context recall, and cross-model performance were not measured.
+          Normalization, RoPE, residual mathematics, and the attention derivation need later
+          lessons.
+        </p>
+      </section>
+
+      <section id="sources">
+        <h2>Sources</h2>
+        <ul>
+          <li>
+            Local implementation: <code>server/model-spec.js:1-118</code>,
+            <code>server/assets.js:18-74</code>, <code>server/inference.js:99-220</code>.
+          </li>
+          <li>
+            Local teaching schematics: <code>public/explorer.js:1-53</code>,
+            <code>public/learn.js:23-109</code>.
+          </li>
+          <li>
+            <a
+              href="https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/tree/12fd25f77366fa6b3b4b768ec3050bf629380bac"
+              >Pinned official SmolLM2 files and model card</a
+            >. Model by Hugging Face TB, Apache-2.0.
+          </li>
+          <li>
+            <a href="https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash"
+              >Official DeepSeek-V4-Flash model card</a
+            >
+            and
+            <a href="https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash/blob/main/config.json"
+              >config.json</a
+            >. Preview release; session snapshot.
+          </li>
+          <li>
+            <a href="https://platform.claude.com/docs/en/models/sonnet-5-5/overview"
+              >Official Claude Sonnet 5.5 specifications</a
+            >
+            and
+            <a href="https://www.anthropic.com/document/claude-sonnet-5-5-system-card"
+              >linked system card</a
+            >.
+          </li>
+        </ul>
+        <p>
+          <strong>Direct:</strong> inspected code or documents state the claim.
+          <strong>Supported:</strong> cited evidence supports the explanation without a direct
+          internal trace.
+        </p>
+      </section>
+    </main>
+    <footer class="footer">
+      Standalone revision. No external resources or inference requests.
+      <a href="#summary">Back to top</a>.
+    </footer>
+
+    <script>
+      'use strict';
+      const stages = {
+        ids: 'Start with three vocabulary IDs. These integers are labels. Their numerical order does not encode how similar their text pieces are.',
+        embedding:
+          'Use each ID to select one learned embedding row. You now have three rows, each containing 576 numbers. These starting rows come from fixed model weights.',
+        blocks:
+          'The full sequence moves through block 1, then block 2, through block 30. Each stage still has three rows of 576 numbers, but their values change. Causal attention controls which rows can contribute.',
+        output:
+          'The final normalized representations are projected to vocabulary scores. The last position supplies 49,152 candidate scores for the next token. Choose one ID, decode it, then continue generation with cached previous work.',
+      };
+      function selectStage(stage) {
+        document
+          .querySelectorAll('[data-stage]')
+          .forEach((button) =>
+            button.setAttribute('aria-pressed', String(button.dataset.stage === stage)),
+          );
+        document.getElementById('stage-detail').textContent = stages[stage];
+      }
+      function selectPosition(position) {
+        document
+          .querySelectorAll('[data-position]')
+          .forEach((button) =>
+            button.setAttribute(
+              'aria-pressed',
+              String(Number(button.dataset.position) === position),
+            ),
+          );
+        document.querySelectorAll('[data-context-position]').forEach((card) => {
+          const allowed = Number(card.dataset.contextPosition) <= position;
+          card.classList.toggle('allowed', allowed);
+          card.classList.toggle('future', !allowed);
+          card.querySelector('small').textContent = allowed ? 'Allowed context' : 'Future: blocked';
+        });
+        document.getElementById('causal-detail').textContent =
+          `Query position ${position} can use positions 1 through ${position}. This marks visibility only, not actual mixing strength.`;
+      }
+      function selectHead(head) {
+        document
+          .querySelectorAll('[data-head]')
+          .forEach((button) =>
+            button.setAttribute('aria-pressed', String(Number(button.dataset.head) === head)),
+          );
+        document.getElementById('head-detail').textContent =
+          `Query head ${head} uses K/V group ${Math.ceil(head / 3)}. Each head has 64 query dimensions here. This control shows the config-based grouping, not a measured attention map.`;
+      }
+      function bytesText(bytes) {
+        return bytes >= 1e9 ? `${(bytes / 1e9).toFixed(2)} GB` : `${(bytes / 1e6).toFixed(1)} MB`;
+      }
+      function updateMemory() {
+        const count = Number(document.getElementById('parameter-count').value);
+        const bits = Number(document.getElementById('weight-bits').value);
+        const payload = (count * bits) / 8;
+        const actual = 137147981;
+        const scale = Math.max(payload, actual);
+        document.getElementById('payload').textContent = bytesText(payload);
+        document.getElementById('payload-bar').style.width = `${(100 * payload) / scale}%`;
+        document.getElementById('actual-bar').style.width = `${(100 * actual) / scale}%`;
+      }
+      function filterFaq() {
+        const query = document.getElementById('faq-search').value.trim().toLowerCase();
+        const items = [...document.querySelectorAll('#faq-items details')];
+        let found = 0;
+        items.forEach((item) => {
+          item.hidden = !item.textContent.toLowerCase().includes(query);
+          if (!item.hidden) found++;
+        });
+        document.getElementById('faq-count').textContent = found
+          ? `${found} of ${items.length} questions shown.`
+          : 'No matching question. Try another word.';
+      }
+      document.addEventListener('click', (event) => {
+        const button = event.target.closest('button');
+        if (!button) return;
+        if (button.dataset.stage) selectStage(button.dataset.stage);
+        if (button.dataset.position) selectPosition(Number(button.dataset.position));
+        if (button.dataset.head) selectHead(Number(button.dataset.head));
+        if (button.dataset.answer) {
+          const answer = document.getElementById('quiz-answer');
+          answer.hidden = false;
+          answer.textContent =
+            button.dataset.answer === 'scores'
+              ? 'Correct. Vocabulary scores lead to an ID; the tokenizer then decodes that ID.'
+              : 'Not quite. The row first goes through final normalization and output projection. Generation chooses from vocabulary scores, not a reverse embedding lookup.';
+        }
+      });
+      document.getElementById('parameter-count').addEventListener('change', updateMemory);
+      document.getElementById('weight-bits').addEventListener('change', updateMemory);
+      document.getElementById('faq-search').addEventListener('input', filterFaq);
+      selectStage('ids');
+      selectPosition(3);
+      selectHead(1);
+      updateMemory();
+      filterFaq();
+    </script>
+  </body>
+</html>
