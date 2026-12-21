@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="A first-principles revision guide to RAG retrieval: code chunking, embeddings, vector indexes, HNSW, cosine similarity, BM25, hybrid search and self-test questions.">
+<meta name="color-scheme" content="light dark">
+<title>RAG retrieval, from first principles | Learning notes</title>
+<style>
+:root{--bg:#f7f8f3;--paper:#fff;--ink:#1a3039;--muted:#526874;--line:#dce4df;--accent:#116c64;--soft:#eaf3ed;--blue:#4765ba;--amber:#9a6416;--code:#152d35;--codeink:#edf5f2}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:22px}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}a{color:var(--accent);text-underline-offset:3px}a:hover{text-decoration-thickness:2px}
+main{max-width:1220px;margin:auto;padding:30px 32px 70px}.top{display:flex;justify-content:space-between;align-items:center;gap:15px;padding-bottom:20px;border-bottom:1px solid var(--line);font-size:13px}.top a{text-decoration:none}.tag,.eyebrow{font-size:11px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase}.tag{color:var(--accent)}header{max-width:900px;padding:45px 0 26px}.eyebrow{color:var(--accent)}h1{font:600 clamp(38px,5.4vw,68px)/1.08 Georgia,serif;letter-spacing:-2px;margin:17px 0 22px}h2{font-size:27px;line-height:1.3;letter-spacing:-.7px;margin:0 0 18px}h3{font-size:18px;line-height:1.4;margin:25px 0 10px}p{margin:12px 0}.lead{font-size:19px;color:var(--muted);max-width:780px}.meta,.muted{color:var(--muted)}.meta{font-size:12px}.layout{display:grid;grid-template-columns:215px minmax(0,1fr);gap:35px;align-items:start}
+nav{position:sticky;top:24px;padding-top:8px;font-size:13px}nav a{display:block;color:var(--muted);text-decoration:none;padding:6px 0;border-bottom:1px solid var(--line)}nav strong{font-size:11px;text-transform:uppercase;letter-spacing:1px}article{min-width:0}section{margin-bottom:26px;padding:27px;background:var(--paper);border:1px solid var(--line);border-radius:14px}.callout{background:var(--soft);border-left:3px solid var(--accent);padding:13px 17px;border-radius:0 8px 8px 0;margin:18px 0}.callout p:first-child{margin-top:0}.callout p:last-child{margin-bottom:0}
+.grid2,.grid3{display:grid;gap:15px}.grid2{grid-template-columns:1fr 1fr}.grid3{grid-template-columns:repeat(3,1fr)}.mini{border:1px solid var(--line);border-radius:9px;padding:15px;min-width:0}.mini h3{margin:0 0 8px;font-size:15px}.mini p{font-size:14px;margin:0;color:var(--muted)}
+ul,ol{padding-left:23px}li{margin:6px 0}code{font:13px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere}p code,li code,td code{background:var(--soft);padding:2px 4px;border-radius:4px}pre{background:var(--code);color:var(--codeink);padding:18px;border-radius:9px;overflow:auto;line-height:1.7;font-size:13px;margin:15px 0}pre code{white-space:pre;overflow-wrap:normal}.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:14px}th{text-align:left;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.5px}th,td{border-bottom:1px solid var(--line);padding:10px 9px;vertical-align:top}th:first-child,td:first-child{padding-left:0}td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}.small{font-size:13px}
+.flow{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin:15px 0}.flow span{border:1px solid var(--line);padding:7px 10px;border-radius:7px;font-size:13px;font-weight:600}.flow b{color:var(--accent)}
+details{border-bottom:1px solid var(--line);padding:13px 0}summary{cursor:pointer;font-weight:650;line-height:1.5;padding-right:8px}details p{font-size:14px;color:var(--muted)}details[open] summary{color:var(--accent)}summary:focus-visible,button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #6cc3b4;outline-offset:3px}
+button,select,input{font:inherit}button{cursor:pointer;background:var(--paper);border:1px solid var(--line);color:var(--ink);padding:7px 11px;border-radius:7px;font-size:12px}button:hover{background:var(--soft)}.primary{background:var(--accent);color:white;border-color:var(--accent)}.primary:hover{background:#0b554f}.buttons{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0}.pill{display:inline-block;font-size:11px;border:1px solid var(--line);padding:2px 7px;border-radius:14px;color:var(--muted)}input[type=range]{width:100%;accent-color:var(--accent)}.slider-value{font-variant-numeric:tabular-nums;font-weight:750}.playground{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:18px;margin-top:18px}.playground h3{margin:0 0 10px}.score-row{padding:10px 0;border-bottom:1px solid var(--line)}.row{display:flex;justify-content:space-between;gap:12px;align-items:center}.score-track{display:flex;height:12px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:6px}.score-part{transition:width .25s}.sample-doc{font-size:12px;color:var(--muted);overflow-wrap:anywhere}.formula{font-size:12px}.steps{counter-reset:steps}.steps li{list-style:none;padding-left:28px;position:relative}.steps li:before{counter-increment:steps;content:counter(steps);position:absolute;left:0;top:3px;border-radius:50%;background:var(--soft);color:var(--accent);width:20px;height:20px;text-align:center;font-size:11px;font-weight:800;line-height:20px}
+.quiz-meta{font-size:13px;color:var(--muted)}.topic-label{margin-top:22px;color:var(--accent);font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:1px}footer{margin-top:20px;color:var(--muted);font-size:12px}.only-print{display:none}
+@media(max-width:900px){.layout{grid-template-columns:1fr;gap:20px}nav{position:static;display:flex;gap:8px;flex-wrap:wrap;padding:0}nav strong{width:100%}nav a{border:1px solid var(--line);padding:4px 8px;border-radius:5px}main{padding:20px 17px 45px}.grid3{grid-template-columns:1fr}.lead{font-size:17px}section{padding:20px}header{padding-top:30px}}
+@media(max-width:520px){.grid2{grid-template-columns:1fr}h2{font-size:24px}.top{align-items:flex-start}section{padding:17px}.playground{padding:13px}h1{letter-spacing:-1px}}
+@media(prefers-color-scheme:dark){:root{--bg:#102027;--paper:#182b33;--ink:#e4ede8;--muted:#b2c5c6;--line:#334b51;--accent:#81d1b9;--soft:#243e40;--blue:#98acf1;--amber:#e3ba72;--code:#0b191f;--codeink:#dcece6}.primary{background:#246f64;color:#fff}.primary:hover{background:#205f55}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+@media print{body{background:white;color:black;font-size:11pt}main{padding:0;max-width:none}.layout{display:block}nav,.buttons,.sliders,.playground{display:none}section{break-inside:auto;border:0;padding:15px 0}header{padding:10px 0}h1{font-size:32pt}h2,h3,summary{break-after:avoid}pre{white-space:pre-wrap;color:black;background:#eee}a{color:black}details p{display:block!important}details{break-inside:avoid}.only-print{display:block}}
+</style>
+</head>
+<body>
+<main>
+<div class="top"><a href="/learning/">Learning / Revision guides</a><span class="tag">Retrieval, understood by building</span></div>
+<header>
+<div class="eyebrow">From source code to relevant evidence</div>
+<h1>RAG retrieval,<br>from first principles.</h1>
+<p class="lead">A revision guide to preparing knowledge, embeddings, vector indexes, BM25, and hybrid search. Built around the questions that turn a list of buzzwords into a working mental model.</p>
+<p class="meta">Learning notes &middot; 21 December 2026 &middot; Code-search examples &middot; 24 self-test questions</p>
+</header>
+<div class="layout">
+<nav aria-label="Contents"><strong>Jump to a concept</strong><a href="#quick">Two-minute recap</a><a href="#rag">Where RAG fits</a><a href="#prepare">Preparing code</a><a href="#embeddings">Embedding models</a><a href="#storage">Storage vs. indexes</a><a href="#vectors">Cosine + HNSW</a><a href="#keywords">Tokens + inverted index</a><a href="#bm25">BM25 + playground</a><a href="#hybrid">Hybrid + RRF</a><a href="#build">What we built</a><a href="#evaluate">Evaluate before tuning</a><a href="#quiz">Self-test / FAQs</a><a href="#sources">Further reading</a></nav>
+<article>
+<section id="quick">
+<div class="eyebrow">The map to keep in your head</div><h2>Five responsibilities, not one magic database</h2>
+<div class="table-wrap"><table><thead><tr><th>Responsibility</th><th>The question it answers</th></tr></thead><tbody>
+<tr><td><b>Representation</b></td><td>How should we describe this content? Source text, tokens, vectors, and structural metadata.</td></tr>
+<tr><td><b>Storage</b></td><td>Where do we keep the source, metadata, vectors, and their identities?</td></tr>
+<tr><td><b>Indexing</b></td><td>How do we organize those representations for efficient lookup?</td></tr>
+<tr><td><b>Matching / retrieval</b></td><td>Which chunks are candidates for this query?</td></tr>
+<tr><td><b>Ranking</b></td><td>In what order should we show the candidates?</td></tr>
+</tbody></table></div>
+<div class="callout"><b>The central correction:</b> retrieval finds matching vector labels or token postings, then fetches the original stored chunks. <b>It does not decode vectors back into source code.</b></div>
+<div class="grid2"><div class="mini"><h3>Semantic lane</h3><p>Question &rarr; query embedding &rarr; nearby vectors &rarr; chunk labels &rarr; original code.</p></div><div class="mini"><h3>Keyword lane</h3><p>Question &rarr; tokens &rarr; postings &rarr; BM25 scores &rarr; original code.</p></div></div>
+</section>
+<section id="rag">
+<div class="eyebrow">01 / The larger system</div><h2>RAG is retrieval plus grounded generation</h2>
+<p><b>Retrieval-Augmented Generation</b> retrieves useful evidence and puts it into a language model's context so the model can answer using that evidence.</p>
+<div class="flow"><span>Question</span><b>&rarr;</b><span>Retrieve evidence</span><b>&rarr;</b><span>Augment prompt</span><b>&rarr;</b><span>Generate answer + citations</span></div>
+<p>Our learning focus is the machinery <em>before</em> generation: preparing source code and retrieving relevant pieces. A search tool returning code to a coding agent is a retrieval component; the agent may use that evidence in its later answer or edits.</p>
+<p><b>Preparation is sometimes also called indexing.</b> In the broad sense, that includes loading, parsing, chunking, embedding, and building indexes. In the narrow sense, indexing means building the actual lookup structures.</p>
+<p class="small muted">RAG can make private or current knowledge available without retraining the answer-generating model. It does not guarantee correctness, complete evidence, or faithful citations.</p>
+</section>
+<section id="prepare">
+<div class="eyebrow">02 / The write path</div><h2>Turn a codebase into searchable knowledge</h2>
+<ol class="steps">
+<li><b>Select files.</b> Read supported source files; exclude dependencies, generated output, and irrelevant content. Do not execute a repository merely to index it.</li>
+<li><b>Parse structure.</b> Tree-sitter builds a syntax tree: modules contain declarations; functions contain parameters and bodies. A syntax tree is not an embedding and not a call graph.</li>
+<li><b>Choose chunk boundaries.</b> Our policy can use top-level declarations and class methods. Oversized pieces need splitting within the model's token budget. Tree-sitter reveals structure; <em>our chunker</em> chooses search units.</li>
+<li><b>Attach identity and metadata.</b> Keep the source, chunk ID, file path, line range, and optional symbol context.</li>
+<li><b>Construct embedding input.</b> Enrich the code with useful context, keeping that constructed input distinguishable from original source.</li>
+<li><b>Embed and store.</b> Compute vectors, preserve their links to chunks, and build vector and/or lexical indexes.</li>
+</ol>
+<pre><code>Original source:
+function reserveInventory(sku, quantity) { ... }
+
+Embedding input (illustrative):
+File: inventory.js
+Language: JavaScript
+Context: reserveInventory
+Lines: 8-16
+
+function reserveInventory(sku, quantity) { ... }</code></pre>
+<p><b>Why add context?</b> A tiny method may be ambiguous alone. Its enclosing class or path can help describe its role. But extra metadata consumes tokens and can also add noise; it is a choice to evaluate, not free relevance.</p>
+<p><b>Cleaning depends on the domain.</b> Removing punctuation may make prose cleaner but destroy code or equations. For code, preserve identifiers, syntax, useful comments, and exact locations. Functions are useful boundaries, not a universal rule: relevant behavior can span functions and files.</p>
+<div class="callout"><b>Two different tokenizers:</b> the embedding model uses its own subword tokenizer to fit and encode input. Keyword search can use a separate code-aware tokenizer to build word postings. Their token counts do not have to agree.</div>
+</section>
+<section id="embeddings">
+<div class="eyebrow">03 / A learned representation</div><h2>What kind of model produces embeddings?</h2>
+<p>An <b>embedding model</b>, <b>text encoder</b>, or <b>sentence transformer</b> maps an input into numbers useful for tasks such as retrieval. It need not generate an answer or even be a large model.</p>
+<div class="grid2"><div class="mini"><h3>Generative model</h3><p>Produces output tokens, often autoregressively. Useful for writing an answer.</p></div><div class="mini"><h3>Embedding encoder</h3><p>Produces representations used to compare inputs. Useful for retrieving evidence.</p></div></div>
+<p>Many embedding encoders start with language-model pretraining, then train on paired or relevance-labeled examples. In <b>contrastive learning</b>, related pairs are encouraged to have higher similarity than unrelated alternatives. Code models can train on descriptions paired with code.</p>
+<p>In our lab, <code>Xenova/all-MiniLM-L6-v2</code> supplies converted model assets for a sentence-transformer model. It produces <b>384-dimensional vectors</b> using contextual token representations, attention-mask-aware mean pooling, and normalization.</p>
+<ul><li><b>Pooling</b> combines token representations into one representation for the chunk.</li><li><b>L2 normalization</b> rescales the resulting vector to length one.</li><li><b>q8</b> describes quantized model weights, not the number of embedding dimensions and not necessarily the precision used to store the final vectors.</li><li><b>Model compatibility</b> includes revision, preprocessing, pooling, normalization, and any required query/document prompts. Equal vector dimensions alone are not sufficient.</li></ul>
+<p>Some models use different query and document prefixes or even separate compatible encoders. Follow the model's retrieval recipe. MiniLM is convenient for a small local demo, but it is a general sentence model, not proof of good code retrieval.</p>
+<div class="callout"><b>Embedding is not training.</b> Indexing our own code runs inference through an already-trained model; it does not teach that model the repository. The searchable representations and source are stored outside its weights.</div>
+<p class="small muted">Search terms for further study: sentence embeddings, bi-encoder retrieval, contrastive learning, text encoders, and code embedding models.</p>
+</section>
+<section id="storage">
+<div class="eyebrow">04 / Keep data and lookup structures separate</div><h2>JSON, an embedded database, and a vector index are different things</h2>
+<pre><code>Chunk label: 17
+Chunk ID:    stable identity within a saved snapshot
+Source:      original code
+Metadata:    path, lines, context
+Embedding:   [0.12, -0.31, ...]
+
+Search result label 17
+  -> locate the matching chunk record
+  -> return source + metadata</code></pre>
+<div class="table-wrap"><table><thead><tr><th>Lab artifact</th><th>Purpose</th></tr></thead><tbody>
+<tr><td><code>sources.json</code></td><td>Original file snapshots and parse-related information.</td></tr>
+<tr><td><code>chunks.json</code></td><td>Original chunk text, IDs, numeric labels, locations, and enriched embedding inputs.</td></tr>
+<tr><td><code>vectors.json</code></td><td>An inspectable copy of vectors linked to chunk identities.</td></tr>
+<tr><td><code>index.hnsw</code></td><td>A <b>binary</b> vector index. Not JSON, and not the original code.</td></tr>
+<tr><td><code>lexical.json</code></td><td>The word dictionary, postings, frequencies, and lexical recipe.</td></tr>
+<tr><td><code>manifest.json</code></td><td>The model/configuration recipe, counts, and integrity information.</td></tr>
+</tbody></table></div>
+<p>A <b>vector database</b> may package vectors, metadata, filtering, and index management together. For a learning app, a vector-index library plus separate files is enough. JSON is useful for inspection, not a requirement for retrieval.</p>
+<h3>Where does redb fit?</h3>
+<p><a href="https://docs.rs/redb/latest/redb/">redb</a> is an embedded key-value database written in Rust. It runs inside an application, with local storage and transactions, rather than needing a separate database server. An application can use it for <code>chunk ID &rarr; source text</code> or <code>content hash &rarr; cached embedding</code>. It does <b>not</b> itself provide nearest-vector search.</p>
+<p class="small muted">An embedding cache avoids recomputation; a vector index supports similarity lookup. They are separate jobs even when both hold vectors. Our learning app uses files, not redb.</p>
+</section>
+<section id="vectors">
+<div class="eyebrow">05 / The semantic lane</div><h2>Cosine compares vectors; HNSW finds candidates</h2>
+<p>Semantic search is the broader goal of matching by meaning. Embedding-based retrieval is a common way to pursue it, and the one we built; not every meaning-aware search system must use a dense vector index.</p>
+<h3>Cosine similarity</h3>
+<p>Cosine similarity compares vector directions: their dot product divided by their lengths. Same direction scores 1, orthogonal directions score 0, and opposite directions score -1. Negative values are possible; these are not percentages of correctness.</p>
+<pre><code>cosine(a, b) = dot(a, b) / (length(a) * length(b))
+cosine distance = 1 - cosine similarity
+
+For unit-normalized vectors:
+cosine similarity = dot product</code></pre>
+<p>Cosine ignores magnitude. In our lab, normalization has already removed magnitude differences. Changing the metric afterward cannot recover that information. For unit vectors, cosine, dot-product, and Euclidean-distance ordering agree mathematically, though approximate index behavior can differ.</p>
+<p><b>Use the metric expected by the model.</b> Do not change cosine to another distance just because the dataset is code or because a parameter is available. Model training and normalization matter.</p>
+<h3>Why build an index?</h3>
+<p>With a tiny collection, we could compare the query with every vector. At larger scale, that gets expensive. <b>HNSW</b> (Hierarchical Navigable Small World) links vectors in a graph with multiple layers, allowing a search to navigate toward promising nearby candidates instead of scanning everything.</p>
+<p>HNSW is <b>approximate nearest-neighbor search</b>: it trades search work, memory, and build cost against the chance of finding the true nearest neighbors. More search exploration can improve recall but does not make the embedding model understand relevance better.</p>
+<div class="callout"><b>Do not confuse two graphs:</b> an HNSW edge helps navigate vector space. A symbol-graph edge says something about code, such as a function calling another function. Neither is the syntax tree.</div>
+<h3>Top-k is not a relevance guarantee</h3>
+<p>Requesting five neighbors often returns five even for a completely unrelated question. A threshold can reject weak matches, but scores need calibration on representative data. Similar topic is not the same as equivalent behavior: negated and affirmative statements can have similar embeddings.</p>
+<p class="small muted">A 2D/3D projection is a visualization, not the actual search space. It can distort distances. Our 384-dimensional search should not use the three displayed coordinates.</p>
+</section>
+<section id="keywords">
+<div class="eyebrow">06 / The lexical lane</div><h2>An inverted index reverses the lookup</h2>
+<p>A normal view is <b>document &rarr; tokens</b>. An inverted index records <b>token &rarr; documents containing it</b>, like a word index at the back of a book.</p>
+<pre><code>D1: "reserve inventory"
+D2: "release inventory"
+D3: "calculate discount"
+
+reserve   -> [D1]
+inventory -> [D1, D2]
+release   -> [D2]
+discount  -> [D3]</code></pre>
+<p>Each list is a <b>postings list</b>. It can also record frequencies, fields, and positions. The index identifies matches efficiently; <b>BM25 scores and ranks them</b>.</p>
+<h3>Code-aware tokenization</h3>
+<p>One useful policy keeps the whole identifier and emits parts: <code>reserveInventory &rarr; reserveinventory, reserve, inventory</code>. That connects a natural-language query to an identifier while retaining exact-name evidence.</p>
+<p>This is an analyzer decision, not a BM25 feature. Expanding one identifier into several terms affects frequencies and document lengths; correlated parts can double-count evidence. Our lab makes that behavior visible rather than pretending it is neutral.</p>
+<p><b>No embeddings are needed.</b> We can derive a keyword index from stored chunks without rerunning the embedding model. Both lanes should use shared chunk identities, so their results can later be combined.</p>
+</section>
+<section id="bm25">
+<div class="eyebrow">07 / A ranking function, not semantic understanding</div><h2>BM25 balances three pieces of evidence</h2>
+<div class="grid3"><div class="mini"><h3>Rarity / IDF</h3><p>A word found everywhere distinguishes little. A rarer matching word may be more informative.</p></div><div class="mini"><h3>Term frequency</h3><p>More mentions suggest the topic matters, but the tenth mention tells us less than the first.</p></div><div class="mini"><h3>Length normalization</h3><p>Longer documents have more chances to mention a word incidentally. Adjust for that opportunity.</p></div></div>
+<p>For example, two mentions of <em>battery</em> in a 30-word paragraph can indicate more focus than two mentions in a 3,000-word article. Shorter is not inherently better; the adjustment compares frequency against document length.</p>
+<p><b>Saturation is a smooth curve, not a cutoff.</b> Repetitions keep helping by smaller increments and approach a ceiling. Keyword stuffing is discouraged, not made impossible.</p>
+<pre class="formula"><code>IDF(t) = ln(1 + (N - df(t) + 0.5) / (df(t) + 0.5))
+L(d) = 1 - b + b * (length(d) / averageLength)
+TF(t,d) = f(t,d) * (k1 + 1) / (f(t,d) + k1 * L(d))
+BM25(d,q) = sum over distinct query terms t of IDF(t) * TF(t,d)</code></pre>
+<p class="small muted"><b>N:</b> documents in the scoring corpus. <b>df:</b> documents containing the term, not its total occurrences. <b>f:</b> occurrences in this document. <b>Length:</b> indexed token count. A missing term contributes zero; explicitly handle f = 0 when k1 = 0.</p>
+<ul><li><b>k1 controls frequency saturation.</b> At zero, frequency becomes binary: present or absent. Higher values allow repetition to keep helping for longer, holding the length factor fixed.</li><li><b>b controls length normalization.</b> At zero, length has no effect; at one, full ratio-based normalization is used. It is not a penalty unrelated to term frequency.</li></ul>
+<p>This is a common BM25 variant with positive smoothed IDF. Different implementations can use different IDF variants, omit a constant score multiplier, or approximate stored lengths. Raw scores need not match across engines. Values such as <code>k1 = 1.2</code> and <code>b = 0.75</code> are starting points, not universally best settings.</p>
+<div class="playground" id="bm25-playground">
+<h3>Mini experiment: change the evidence</h3><p class="small muted">These are real BM25 calculations over small example collections. No model or canned ranking output. Select a case, then move the sliders.</p>
+<div class="buttons"><button data-case="rare">Rarity</button><button data-case="repeat">Repetition</button><button data-case="length">Length</button><button data-case="meaning">Missing meaning</button></div>
+<div class="grid2 sliders"><div><label for="demo-k1">k1: <output id="demo-k1-out" class="slider-value">1.2</output></label><input id="demo-k1" type="range" min="0" max="3" step=".1" value="1.2"></div><div><label for="demo-b">b: <output id="demo-b-out" class="slider-value">0.75</output></label><input id="demo-b" type="range" min="0" max="1" step=".05" value=".75"></div></div>
+<p id="demo-query" class="small"></p><p id="demo-note" class="small muted"></p><div id="demo-results"></div><p id="demo-idf" class="small muted"></p>
+<details><summary>Show the actual per-document calculation</summary><div class="table-wrap"><table><thead><tr><th>Document / term</th><th class="num">f</th><th class="num">df</th><th class="num">IDF</th><th class="num">L</th><th class="num">TF weight</th><th class="num">Contribution</th></tr></thead><tbody id="demo-breakdown"></tbody></table></div></details>
+<noscript><p>This playground needs JavaScript. The complete explanation and self-test answers below work without it.</p></noscript>
+</div>
+<h3>Why is it widely used?</h3>
+<p>BM25 is an effective lexical baseline: inexpensive, interpretable, and supported by inverted indexes, with no neural training required for the scorer. It balances useful evidence better than counting matches alone.</p>
+<p>But the basic formula is a <b>bag-of-words</b> scorer. It does not require phrase order, understand negation, or infer that <em>car repair</em> resembles <em>automobile maintenance</em>. It can rank directly during retrieval; it is not necessarily a later reranking model. BM25 is not universally best.</p>
+</section>
+<section id="hybrid">
+<div class="eyebrow">08 / Complementary routes to the same chunks</div><h2>Hybrid search combines rankings, not meaning itself</h2>
+<p>Semantic search can bridge vocabulary differences. Keyword search can exploit precise identifiers and rare literal terms. <b>Hybrid retrieval</b> obtains candidates from both and merges them using shared identities.</p>
+<div class="flow"><span>Semantic ranks</span><b>+</b><span>BM25 ranks</span><b>&rarr;</b><span>Deduplicate by ID</span><b>&rarr;</b><span>RRF</span><b>&rarr;</b><span>Final top-k</span></div>
+<p>Cosine and BM25 have different score scales. Adding their raw scores without calibration can let one dominate for arbitrary numeric reasons. <b>Reciprocal Rank Fusion</b> uses rank positions instead.</p>
+<pre><code>RRF(document) = sum over lanes where present:
+                  weight(lane) / (constant + rank(lane, document))
+
+Ranks start at 1. An absent lane contributes 0.
+Example: equal weights, constant = 60.</code></pre>
+<div class="table-wrap"><table><thead><tr><th>Chunk</th><th>Semantic rank</th><th>Keyword rank</th><th>RRF score</th></tr></thead><tbody>
+<tr><td>A</td><td>1</td><td>Absent</td><td><code>1/61 = 0.016393</code></td></tr>
+<tr><td>B</td><td>2</td><td>1</td><td><code>1/62 + 1/61 = 0.032522</code></td></tr>
+<tr><td>C</td><td>Absent</td><td>2</td><td><code>1/62 = 0.016129</code></td></tr>
+</tbody></table></div>
+<p>B wins through support from both lists. A numeric tie should have a deterministic tie-break. An absent candidate might have no lexical match, or might simply fall below that lane's candidate-depth cutoff.</p>
+<div class="callout"><b>Candidate depth is not final top-k.</b> Fetching 20 candidates per lane, fusing their union, and returning 5 results differs from fetching only 5 per lane. RRF cannot promote a chunk that neither lane retrieved.</div>
+<p>Hybrid is not guaranteed to improve every query. A weak lane can promote irrelevant results. More advanced systems may add a <b>cross-encoder reranker</b> that evaluates query and candidate text together, but that is a separate step, not a property of RRF.</p>
+</section>
+<section id="build">
+<div class="eyebrow">09 / Learn by working increments</div><h2>What our learning project demonstrated</h2>
+<div class="table-wrap"><table><thead><tr><th>Increment</th><th>Capability</th><th>What became visible</th></tr></thead><tbody>
+<tr><td>Prepare knowledge</td><td>Read small JavaScript repositories; parse, chunk, embed, store, build HNSW, and reload.</td><td>Source locations, syntax, exact model input, actual vectors, saved artifacts, and real stage events.</td></tr>
+<tr><td>Semantic retrieval</td><td>Embed a question, search persisted HNSW, and return original chunks.</td><td>Query vector, cosine scores, label-to-source lookup, and the difference between projected graphics and actual vector space.</td></tr>
+<tr><td>Keyword retrieval</td><td>Derive a lexical index from existing chunks and use BM25 without embedding inference.</td><td>Identifier expansion, token postings, document frequencies, length counts, and score contributions.</td></tr>
+<tr><td>Hybrid retrieval</td><td>Combine candidate rankings using RRF.</td><td>The same chunk in both lists, rank contributions, missing-lane zeros, and the effect of candidate depth.</td></tr>
+</tbody></table></div>
+<p>A demo run had <b>3 JavaScript files, 13 chunks, and 13 real 384-dimensional vectors</b>. These are observations of a learning fixture, not evidence that the retrieval strategy is optimal for real repositories.</p>
+<h3>Implementation choices versus general principles</h3>
+<p>Our lab keeps JSON to make source, metadata, vectors, and lexical data inspectable. It uses a native binary HNSW index, local MiniLM inference, and code-aware lexical tokenization. A production system may choose different models, databases, index algorithms, parsers, and chunking policies.</p>
+<p>Preserve compatible identities across artifacts; keep unfinished builds distinguishable from completed indexes; reject incompatible embeddings; and keep snapshot locations honest if live source later changes. Those correctness principles matter before adding scale.</p>
+<p><b>Potential next increments:</b> improve chunking after observing broken context; add symbol relationships for caller/callee questions; use a reranker when relevant candidates are found but badly ordered; add incremental updates when manual rebuilds become a problem. Do not add all of them simply because production systems have them.</p>
+</section>
+<section id="evaluate">
+<div class="eyebrow">10 / Do not tune by intuition alone</div><h2>Measure the part that is failing</h2>
+<h3>The data and the question shape the strategy</h3>
+<div class="table-wrap"><table><thead><tr><th>Material</th><th>Structure worth preserving</th><th>Retrieval may need</th></tr></thead><tbody>
+<tr><td>Policies / prose</td><td>Headings, exceptions, tables, effective dates.</td><td>Semantic + keyword matching and version/date filters.</td></tr>
+<tr><td>Source code</td><td>Identifiers, declarations, imports, locations, and relationships.</td><td>Concept search, exact-name lookup, or symbol navigation depending on the question.</td></tr>
+<tr><td>Math problems</td><td>Notation, assumptions, equations, and constraints.</td><td>Text retrieval plus formula-aware or structural matching; similar wording alone may be misleading.</td></tr>
+</tbody></table></div>
+<p>Even within code, "where is authentication handled?", "where is validateToken defined?", and "what calls validateToken?" are different tasks. A different domain can require different chunking, model selection, metadata, or indexes &mdash; not simply a new embedding model for everything.</p>
+<h3>Build a small, labeled evaluation set</h3>
+<p>Build a small set of representative questions with expected source evidence: concept queries, exact identifiers, multi-file questions, and questions the repository cannot answer. Keep it fixed while comparing changes; use a separate held-out set as tuning grows.</p>
+<div class="table-wrap"><table><thead><tr><th>Measure</th><th>What it tells us</th></tr></thead><tbody>
+<tr><td>Recall@k</td><td>What fraction of labeled relevant items appeared in the first k results?</td></tr>
+<tr><td>Precision@k</td><td>What fraction of the first k returned items were relevant? State conventions when fewer than k are returned.</td></tr>
+<tr><td>MRR</td><td>How early did the first relevant item appear, on average across queries?</td></tr>
+<tr><td>nDCG@k</td><td>How well did the ordering reward graded relevance, especially near the top?</td></tr>
+<tr><td>ANN recall</td><td>How closely did approximate neighbors match exact neighbors? This tests the index, not whether the embedding captures user relevance.</td></tr>
+<tr><td>Latency + resources</td><td>How much time, storage, memory, and inference cost did each query or indexing run need?</td></tr>
+</tbody></table></div>
+<p>If an answer-generating model is later added, separately score correctness, completeness, faithfulness to evidence, citations, and appropriate abstention. A fluent answer is not proof of retrieval quality.</p>
+<p>Public starting points include <a href="https://github.com/beir-cellar/beir">BEIR</a>, retrieval tasks in <a href="https://github.com/embeddings-benchmark/mteb">MTEB</a>, <a href="https://github.com/github/CodeSearchNet">CodeSearchNet</a> for description-to-code retrieval (original repo archived), and <a href="https://www.cs.rit.edu/~dprl/ARQMath/">ARQMath</a> for mathematical answer/formula retrieval. A benchmark only measures its own task; it does not validate every kind of code navigation.</p>
+<div class="callout"><b>Change one meaningful thing, then inspect misses.</b> The model, chunk boundaries, embedding metadata, lexical analyzer, similarity metric, candidate depth, and fusion policy are different knobs. Some changes require rebuilding stored representations; some affect only querying.</div>
+</section>
+<section id="quiz">
+<div class="eyebrow">Active recall / FAQs</div><h2>Close the notes. Explain it back.</h2>
+<p class="quiz-meta">Try answering aloud before revealing each answer. A good answer explains <em>why</em>, not just the acronym. Revisit missed questions after a day and again after a week.</p>
+<div class="buttons"><button id="hide-answers">Hide all answers</button><button id="show-answers">Reveal all answers</button><button id="random-question">Pick a question</button><button id="print-guide">Print / save PDF</button></div>
+<p class="only-print">For a complete printout, use "Reveal all answers" before printing.</p>
+<div class="topic-label">The pipeline</div>
+<details class="qa" id="q1"><summary>1. What does RAG add to a language model, and does it retrain that model?</summary><p>It retrieves external evidence and supplies it in the model's context for generation. Normal RAG inference does not update the model's weights. Preparing the retrieval index is also not model training.</p></details>
+<details class="qa" id="q2"><summary>2. How are chunking, embedding, storage, and indexing different?</summary><p>Chunking chooses searchable pieces. Embedding represents an input numerically. Storage preserves content and representations. Indexing builds structures for efficient lookup. One product may package all four, but their responsibilities stay distinct.</p></details>
+<details class="qa" id="q3"><summary>3. Does Tree-sitter automatically decide the best chunks?</summary><p>No. It provides syntax structure. A chunker chooses boundaries and handles token budgets, comments, large functions, and context. Syntax-aware chunks are helpful, not guaranteed optimal.</p></details>
+<details class="qa" id="q4"><summary>4. Why keep both original source and the exact embedding input?</summary><p>The enriched input may contain added paths, context, or other text. Original source supports accurate display and locations; the exact input explains what the model saw and makes experiments reproducible.</p></details>
+<details class="qa" id="q5"><summary>5. After finding a nearby vector, how do we get the code back?</summary><p>Use the result's label or ID to locate the saved source chunk and metadata. Do not decode the embedding. The vector is not a reversible compression format.</p></details>
+<details class="qa" id="q6"><summary>6. Can a vector index exist without a vector database? What would redb do?</summary><p>Yes. A library can store a vector index in a binary file while other files or a database hold chunk records. redb can store key-value records or cached embeddings; it is not the nearest-neighbor engine.</p></details>
+<div class="topic-label">Models and vectors</div>
+<details class="qa" id="q7"><summary>7. How is an embedding model different from a text-generating LLM?</summary><p>An embedding model produces representations for comparison; a generative model produces output tokens. Both can use transformer technology. An encoder need not be large or generate text.</p></details>
+<details class="qa" id="q8"><summary>8. What does contrastive training try to achieve?</summary><p>It trains representations so related examples score more similarly than unrelated alternatives. The training data and objective determine what kinds of relationships the embedding can capture reliably.</p></details>
+<details class="qa" id="q9"><summary>9. Two models both output 384 numbers. Can their vectors be mixed?</summary><p>Not merely because dimensions match. Coordinates can represent entirely different learned spaces. Use compatible query/document encoders and recipes; changing the embedding model generally requires re-embedding stored content.</p></details>
+<details class="qa" id="q10"><summary>10. Does q8 mean eight embedding dimensions?</summary><p>No. It describes quantized model weights. Our lab still outputs 384-dimensional embeddings, stored separately from the model's weight representation.</p></details>
+<details class="qa" id="q11"><summary>11. What does cosine similarity ignore? Can a different metric recover that information?</summary><p>Cosine ignores vector magnitude. If vectors have already been normalized, their original magnitude is gone; changing the metric cannot recover it. Choose the model-recommended metric and preprocessing.</p></details>
+<details class="qa" id="q12"><summary>12. Why have HNSW if cosine already compares vectors?</summary><p>Cosine defines similarity between a pair. HNSW helps locate promising candidates without comparing the query with the entire collection. It is an approximate lookup strategy, not another embedding model.</p></details>
+<details class="qa" id="q13"><summary>13. Does top-5 guarantee five relevant chunks?</summary><p>No. A nearest-neighbor engine can return the five least-bad matches to an unrelated query. A similarity score is not a calibrated relevance probability. Use evaluation and, where appropriate, a calibrated rejection policy.</p></details>
+<details class="qa" id="q14"><summary>14. Are nearby dots in a 3D vector visualization proof of a close match?</summary><p>No. Projection can distort geometry. Compute similarity in the original embedding space. The projection explains or illustrates the data; it should not silently replace the retrieval space.</p></details>
+<div class="topic-label">Keyword retrieval and BM25</div>
+<details class="qa" id="q15"><summary>15. What is inverted about an inverted index?</summary><p>It reverses document-to-words into word-to-document-postings. Frequencies or positions can be stored in those postings. It makes lexical candidate lookup efficient.</p></details>
+<details class="qa" id="q16"><summary>16. A word appears 100 times in one document. Is its document frequency 100?</summary><p>No. Its contribution to document frequency is one, because it appears in one document. Its term frequency within that document is 100. Rarity and repetition measure different evidence.</p></details>
+<details class="qa" id="q17"><summary>17. Why normalize by document length instead of just counting matches?</summary><p>Longer documents have more chances to accumulate incidental mentions. At the same term frequency, a short focused document may provide stronger evidence. This does not mean short documents are always better.</p></details>
+<details class="qa" id="q18"><summary>18. Is there a repetition threshold after which BM25 adds exactly nothing?</summary><p>Not in the usual smooth saturation formula. For positive k1, each extra occurrence helps less and approaches a ceiling. At k1 = 0 the frequency factor is deliberately binary for matching terms.</p></details>
+<details class="qa" id="q19"><summary>19. What changes if b = 0? What changes if k1 = 0?</summary><p>With b = 0, document length does not affect the term-frequency factor. With k1 = 0, a term's weight depends on presence rather than its repetition, and length also ceases to affect that factor. IDF still weights different terms.</p></details>
+<details class="qa" id="q20"><summary>20. Does BM25 understand a phrase or a synonym? Does it need embeddings?</summary><p>Basic BM25 scores matching analyzed tokens, not meaning or phrase order. Synonym expansion and phrase constraints are separate features. It needs no embeddings, although a hybrid system can combine it with embedding retrieval.</p></details>
+<div class="topic-label">Hybrid search and diagnosis</div>
+<details class="qa" id="q21"><summary>21. Why not add cosine similarity directly to BM25?</summary><p>The scores have different scales and distributions. Naive addition can let one dominate for numerical rather than relevance reasons. RRF combines ranks; calibrated score fusion is another approach, but not the same method.</p></details>
+<details class="qa" id="q22"><summary>22. A chunk is rank 2 in one lane and absent from the other. What is its RRF contribution?</summary><p>With weight one and constant 60, its score is 1/(60 + 2), about 0.016129. The absent lane adds zero. Absence can mean no match or exclusion below the candidate cutoff.</p></details>
+<details class="qa" id="q23"><summary>23. Can RRF rescue a chunk neither lane retrieved? Must hybrid improve results?</summary><p>No to both. Fusion only sees its candidate union. An irrelevant lane can also hurt ranking. Compare retrieval modes on labeled questions instead of assuming more machinery is better.</p></details>
+<details class="qa" id="q24"><summary>24. Which of these changes require new embeddings: adding BM25, changing candidate depth, or replacing the embedding model?</summary><p>Adding BM25 can reuse stored chunks. Candidate depth changes query-time acquisition. Replacing the embedding model generally requires re-embedding the documents and rebuilding the vector index. Changing the text/context sent to the model also requires recomputing affected embeddings.</p></details>
+</section>
+<section id="sources">
+<div class="eyebrow">References / Continue learning</div><h2>Primary documentation and evaluation resources</h2>
+<ul>
+<li><a href="https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2">all-MiniLM-L6-v2 model card</a> &mdash; dimensions, pooling, training objective, and intended use.</li>
+<li><a href="https://huggingface.co/Xenova/all-MiniLM-L6-v2">Xenova converted model assets</a> &mdash; the model repository used by the local learning lab.</li>
+<li><a href="https://tree-sitter.github.io/tree-sitter/">Tree-sitter documentation</a> &mdash; syntax trees and incremental parsing.</li>
+<li><a href="https://github.com/nmslib/hnswlib">hnswlib</a> and <a href="https://arxiv.org/abs/1603.09320">the HNSW paper</a> &mdash; approximate vector search and graph navigation.</li>
+<li><a href="https://lucene.apache.org/core/9_12_1/core/org/apache/lucene/search/similarities/BM25Similarity.html">Lucene BM25Similarity</a> &mdash; positive smoothed IDF and parameter definitions.</li>
+<li><a href="https://www.elastic.co/docs/reference/elasticsearch/rest-apis/reciprocal-rank-fusion">RRF documentation</a> and <a href="https://plg.uwaterloo.ca/~gvcormac/cormacksigir09-rrf.pdf">the original RRF paper</a> &mdash; combining rankings.</li>
+<li><a href="https://docs.rs/redb/latest/redb/">redb documentation</a> &mdash; embedded key-value storage.</li>
+<li><a href="https://github.com/beir-cellar/beir">BEIR</a> and <a href="https://github.com/embeddings-benchmark/mteb">MTEB</a> &mdash; starting points for evaluating retrieval and embeddings.</li>
+</ul>
+<p class="small muted">This is an original conceptual revision guide with illustrative examples from a small learning project, not documentation of any employer's internal system. The formulas and experiments state their chosen variants; they are not claims of byte-for-byte equivalence with every search engine.</p>
+</section>
+<footer><a href="/learning/">&larr; More learning guides</a><p>The takeaway: preserve useful evidence, represent it appropriately, organize it for lookup, and judge ranking against real questions. Add complexity when a measured failure justifies it.</p></footer>
+</article>
+</div>
+</main>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const tokenize = text => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+  const examples = {
+    rare: {query:'solar battery',docs:['solar solar solar energy','solar battery energy','solar energy power','solar power energy'],k1:1.2,b:.75,note:'Blue = battery; green = solar. The rare battery term can outweigh repeating solar. df counts documents, not total repetitions.'},
+    repeat:{query:'battery',docs:['battery','battery battery','battery battery battery battery',Array(12).fill('battery').join(' ')],k1:1.2,b:0,note:'b starts at 0 to isolate repetition. The count doubles, but score does not. Move k1 to 0: every matching document ties.'},
+    length:{query:'battery',docs:['battery storage','battery storage equipment installation maintenance monitoring wiring testing safety planning','battery battery storage equipment installation maintenance monitoring wiring testing safety planning','solar panels generate electricity'],k1:1.2,b:.75,note:'D1 and D2 both contain battery once. D2 has more other words. Set b to 0 and they tie; the extra length no longer matters.'},
+    meaning:{query:'automobile repair',docs:['car maintenance engine servicing','automobile repair workshop','automobile insurance policy','bicycle repair workshop'],k1:1.2,b:.75,note:'D1 is related in meaning, but it shares no query tokens. Its BM25 score is zero. No hidden semantic fallback is used.'}
+  };
+  let selected='rare';
+  function score(docs, query, k1, b) {
+    const terms=[...new Set(tokenize(query))];
+    const parsed=docs.map((text,id)=>({text,id,tokens:tokenize(text)})).filter(d=>d.tokens.length);
+    const N=parsed.length, avg=N?parsed.reduce((s,d)=>s+d.tokens.length,0)/N:0;
+    const df=terms.map(t=>parsed.filter(d=>d.tokens.includes(t)).length);
+    return parsed.map(d=>{
+      const L=1-b+b*d.tokens.length/avg;
+      const parts=terms.map((t,i)=>{
+        const f=d.tokens.filter(x=>x===t).length;
+        const idf=Math.log(1+(N-df[i]+.5)/(df[i]+.5));
+        const tf=f?f*(k1+1)/(f+k1*L):0;
+        return {term:t,df:df[i],f,idf,L,tf,value:idf*tf};
+      });
+      return {...d,parts,total:parts.reduce((s,p)=>s+p.value,0)};
+    }).sort((a,b)=>b.total-a.total||a.id-b.id);
+  }
+  function text(tag, value, className) {
+    const el=document.createElement(tag);el.textContent=value;if(className)el.className=className;return el;
+  }
+  function render() {
+    const e=examples[selected],k1=Number($('demo-k1').value),b=Number($('demo-b').value);
+    const rows=score(e.docs,e.query,k1,b),max=rows[0]?.total||1;
+    $('demo-k1-out').textContent=k1.toFixed(1);$('demo-b-out').textContent=b.toFixed(2);
+    $('demo-query').textContent=`Query: "${e.query}" / ${e.docs.length} documents / k1 = ${k1}, b = ${b}`;
+    $('demo-note').textContent=e.note;$('demo-results').replaceChildren();$('demo-breakdown').replaceChildren();
+    for (const [rank,d] of rows.entries()) {
+      const row=text('div','','score-row'),heading=text('div','','row');
+      heading.append(text('b',`#${rank+1} / D${d.id+1}`),text('b',d.total.toFixed(6)));
+      row.append(heading,text('div',d.text,'sample-doc'));
+      const bar=text('div','','score-track');
+      d.parts.forEach((p,i)=>{
+        const segment=text('span','','score-part');segment.style.width=`${p.value/max*100}%`;
+        segment.style.background=i?'var(--blue)':'var(--accent)';segment.title=`${p.term}: ${p.value.toFixed(6)}`;bar.append(segment);
+        const tr=document.createElement('tr');
+        [`D${d.id+1} / ${p.term}`,p.f,p.df,p.idf.toFixed(4),p.L.toFixed(4),p.tf.toFixed(4),p.value.toFixed(6)].forEach((value,j)=>tr.append(text('td',String(value),j?'num':'')));
+        $('demo-breakdown').append(tr);
+      });
+      row.append(bar);$('demo-results').append(row);
+    }
+    $('demo-idf').textContent=(rows[0]?.parts||[]).map(p=>`${p.term}: df=${p.df}/${e.docs.length}, IDF=${p.idf.toFixed(4)}`).join(' | ')+' | Bars share a common scale. Scores are not confidence percentages.';
+    document.querySelectorAll('[data-case]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.case===selected)));
+  }
+  function choose(name){selected=name;$('demo-k1').value=examples[name].k1;$('demo-b').value=examples[name].b;render();}
+  document.querySelectorAll('[data-case]').forEach(button=>button.onclick=()=>choose(button.dataset.case));
+  $('demo-k1').oninput=render;$('demo-b').oninput=render;
+  const questions=[...document.querySelectorAll('details.qa')];
+  $('hide-answers').onclick=()=>questions.forEach(q=>q.open=false);
+  $('show-answers').onclick=()=>questions.forEach(q=>q.open=true);
+  let previous=-1;
+  $('random-question').onclick=()=>{
+    let i=Math.floor(Math.random()*questions.length);
+    if(i===previous)i=(i+1)%questions.length;
+    previous=i;questions.forEach(q=>q.open=false);
+    questions[i].scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+    questions[i].querySelector('summary').focus({preventScroll:true});
+  };
+  $('print-guide').onclick=()=>{questions.forEach(q=>q.open=true);window.print();};
+  window.RetrievalGuide={score,choose,getCase:()=>selected};
+  render();
+})();
+</script>
+</body>
+</html>
